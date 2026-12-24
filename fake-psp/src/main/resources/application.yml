@@ -1,0 +1,43 @@
+server:
+  port: 8090
+  shutdown: graceful
+
+spring:
+  application:
+    name: fake-psp
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+fake-psp:
+  webhook-url: http://localhost:8080/api/v1/psp/webhooks
+  webhook-secret: ${PSP_WEBHOOK_SECRET}
+  delays:
+    async-ok: 2s
+    timeout-ok: 10s
+    timeout-lost: 10s
+    late-ok: 12m
+  webhook-retry-delays:
+    - 1s
+    - 5s
+    - 30s
+    - 2m
+    - 10m

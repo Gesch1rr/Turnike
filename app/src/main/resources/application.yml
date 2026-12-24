@@ -1,0 +1,178 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: bilet
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://localhost:5432/bilet
+    username: bilet
+    password: ${POSTGRES_PASSWORD:bilet}
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 2000
+      connection-init-sql: "SET lock_timeout = '2s'; SET statement_timeout = '5s'; SET idle_in_transaction_session_timeout = '10s'"
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 100ms
+      connect-timeout: 100ms
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_USER:bilet}
+    password: ${RABBITMQ_PASSWORD:bilet}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        retry:
+          enabled: true
+          max-retries: 3
+          initial-interval: 1s
+          multiplier: 5
+          max-interval: 15s
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 3s
+  task:
+    scheduling:
+      pool:
+        size: 8
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail:
+        smtp:
+          connectiontimeout: 3000
+          timeout: 3000
+          writetimeout: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+app:
+  scheduling:
+    enabled: true
+  clock:
+    offset: 0s
+  auth:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: bilet
+      ttl: 60m
+    bootstrap-admin:
+      email: ${BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  catalog:
+    default-max-seats-per-user: 6
+    max-seats-per-user-limit: 10
+  hold:
+    ttl: 10m
+    max-seats-per-request: 10
+  gate:
+    enabled: true
+    ttl: 5s
+  seat-map:
+    cache-ttl: 1s
+  order:
+    min-payment-window: 5m
+    refund-cutoff: 24h
+  ticketing:
+    checkin-open-before: 3h
+  payment:
+    psp-base-url: http://localhost:8090
+    psp-connect-timeout: 1s
+    psp-read-timeout: 3s
+    max-concurrent-psp-calls: 50
+    max-attempts-per-order: 5
+    webhook-secret: ${PSP_WEBHOOK_SECRET}
+    webhook-timestamp-tolerance: 5m
+    deadline-grace: 30s
+    deadline-max-wait: 2m
+    psp-batch-size: 10
+    reconcile-unknown-cancel-after: 30s
+    reconcile-needs-review-after: 24h
+    reconcile-review-interval: 24h
+    reconcile-retry-delays:
+      - 10s
+      - 30s
+      - 1m
+      - 2m
+      - 5m
+      - 10m
+  refund:
+    batch-size: 10
+    missing-record-after: 5m
+    retry-delays:
+      - 1m
+      - 5m
+      - 15m
+      - 1h
+      - 6h
+      - 6h
+  outbox:
+    retry-delay: 30s
+    batch-size: 100
+    retention: 7d
+    processed-message-retention: 14d
+    cleanup-batch-size: 1000
+  mail:
+    from: noreply@bilet.local
+  rate-limit:
+    enabled: true
+    hold:
+      limit: 10
+      window: 10s
+    login-account:
+      limit: 5
+      window: 1m
+    auth-ip:
+      limit: 20
+      window: 1m
+  jobs:
+    hold-expiry:
+      interval: 5s
+    payment-deadline:
+      interval: 10s
+    payment-reconcile:
+      interval: 5s
+    refund:
+      interval: 10s
+    outbox-publisher:
+      interval: 500ms
+    cleanup:
+      cron: "0 20 3 * * *"
