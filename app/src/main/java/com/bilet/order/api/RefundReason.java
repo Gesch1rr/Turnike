@@ -1,0 +1,3 @@
+package com.bilet.order.api;
+
+public enum RefundReason { USER_CANCELLED, EVENT_CANCELLED, LATE_PAYMENT, DUPLICATE_PAYMENT, AMOUNT_MISMATCH, SEAT_CONFLICT }
