@@ -4,7 +4,7 @@ server:
 
 spring:
   application:
-    name: bilet
+    name: turnike
   lifecycle:
     timeout-per-shutdown-phase: 20s
   datasource:

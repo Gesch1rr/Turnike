@@ -6,7 +6,7 @@
 
     <parent>
         <groupId>com.bilet</groupId>
-        <artifactId>bilet-parent</artifactId>
+        <artifactId>turnike</artifactId>
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
