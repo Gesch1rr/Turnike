@@ -93,7 +93,7 @@ app:
     offset: 0s
   auth:
     jwt:
-      secret: ${JWT_SECRET}
+      secret: ${JWT_SECRET:}
       issuer: bilet
       ttl: 60m
     bootstrap-admin:
@@ -121,7 +121,7 @@ app:
     psp-read-timeout: 3s
     max-concurrent-psp-calls: 50
     max-attempts-per-order: 5
-    webhook-secret: ${PSP_WEBHOOK_SECRET}
+    webhook-secret: ${PSP_WEBHOOK_SECRET:}
     webhook-timestamp-tolerance: 5m
     deadline-grace: 30s
     deadline-max-wait: 2m
