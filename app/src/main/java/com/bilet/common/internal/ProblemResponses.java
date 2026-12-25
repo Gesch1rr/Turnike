@@ -34,6 +34,8 @@ final class ProblemResponses {
             ErrorCode.PAYMENT_UNAVAILABLE
     );
 
+    private static final Set<String> UNSTORABLE_SQL_STATES = Set.of("22008", "22021");
+
     private ProblemResponses() {}
 
     static ResponseEntity<ProblemDetail> fromApiException(ApiException ex, HttpServletRequest request) {
@@ -128,6 +130,15 @@ final class ProblemResponses {
                 }
             }
             cur = cur.getCause();
+        }
+        return false;
+    }
+
+    static boolean isUnstorableValue(Throwable ex) {
+        for (Throwable cur = ex; cur != null; cur = cur.getCause()) {
+            if (cur instanceof SQLException sqlEx && UNSTORABLE_SQL_STATES.contains(sqlEx.getSQLState())) {
+                return true;
+            }
         }
         return false;
     }

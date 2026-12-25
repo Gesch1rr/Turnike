@@ -179,6 +179,9 @@ class ApiExceptionHandler {
             log.warn("Database busy: {}", ex.getClass().getSimpleName());
             return ProblemResponses.build(ErrorCode.BUSY, Map.of(), null, request);
         }
+        if (ProblemResponses.isUnstorableValue(ex)) {
+            return validationFailed(List.of(), request);
+        }
         log.error("Unhandled exception", ex);
         return ProblemResponses.buildRaw(500, "INTERNAL_ERROR", request);
     }
