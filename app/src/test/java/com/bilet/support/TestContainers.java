@@ -14,7 +14,8 @@ final class TestContainers {
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18")
             .withDatabaseName("bilet")
             .withUsername("bilet")
-            .withPassword("bilet");
+            .withPassword("bilet")
+            .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
 
     static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.4-management-alpine")
             .withEnv("RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS", "-rabbit quorum_tick_interval 100")
