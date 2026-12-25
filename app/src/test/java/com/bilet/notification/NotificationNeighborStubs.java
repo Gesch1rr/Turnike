@@ -12,14 +12,11 @@ import com.bilet.ticketing.api.TicketingApi;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 @TestConfiguration(proxyBeanMethods = false)
 public class NotificationNeighborStubs {
@@ -79,20 +76,5 @@ public class NotificationNeighborStubs {
                         .list();
             }
         };
-    }
-
-    @RestController
-    static class TestDbProbeController {
-        private final JdbcClient jdbc;
-
-        TestDbProbeController(JdbcClient jdbc) {
-            this.jdbc = jdbc;
-        }
-
-        @GetMapping("/test/db")
-        Map<String, Integer> db() {
-            Integer one = jdbc.sql("SELECT 1").query(Integer.class).single();
-            return Map.of("ok", one);
-        }
     }
 }
