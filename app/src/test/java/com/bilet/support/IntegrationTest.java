@@ -89,6 +89,8 @@ public abstract class IntegrationTest {
         registry.add("app.scheduling.enabled", () -> "false");
         registry.add("app.gate.enabled", () -> "false");
         registry.add("app.auth.jwt.secret", () -> TestContainers.JWT_SECRET);
+        registry.add("app.auth.bootstrap-admin.email", () -> "acilis@test.local");
+        registry.add("app.auth.bootstrap-admin.password", () -> "parola-12345");
         registry.add("app.payment.webhook-secret", () -> TestContainers.WEBHOOK_SECRET);
         registry.add("app.payment.psp-base-url", TestContainers.PSP::baseUrl);
         registry.add("spring.mail.host", () -> "127.0.0.1");
