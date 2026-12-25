@@ -17,6 +17,7 @@ final class TestContainers {
             .withPassword("bilet");
 
     static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.4-management-alpine")
+            .withEnv("RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS", "-rabbit quorum_tick_interval 100")
             .withCopyToContainer(
                     Transferable.of("collect_statistics_interval = 100\n"), "/etc/rabbitmq/conf.d/90-test.conf");
 

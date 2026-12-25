@@ -22,9 +22,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.AmqpAdmin;
-import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
@@ -233,10 +235,11 @@ class SupportIT extends IntegrationTest {
         assertThatThrownBy(() -> jobs.run("NonExistentJob")).isInstanceOf(IllegalStateException.class);
     }
 
-    @Test
-    void await_idle_waits_until_consumer_acknowledges() {
-        String queue = "support.idle";
-        amqpAdmin.declareQueue(new Queue(queue));
+    @ParameterizedTest
+    @ValueSource(strings = {"classic", "quorum"})
+    void await_idle_waits_until_consumer_acknowledges(String type) {
+        String queue = "support.idle." + type;
+        amqpAdmin.declareQueue(QueueBuilder.durable(queue).withArgument("x-queue-type", type).build());
         var finished = new AtomicBoolean();
         var container = new SimpleMessageListenerContainer(connectionFactory);
         container.setQueueNames(queue);
