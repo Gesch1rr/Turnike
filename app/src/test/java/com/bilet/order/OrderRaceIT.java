@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bilet.common.api.ErrorCode;
 import com.bilet.order.api.ConfirmResult;
+import com.bilet.support.RaceDelay;
 import com.bilet.support.RaceRunner;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,8 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -68,15 +67,16 @@ class OrderRaceIT extends OrderTestSupport {
                     testData.pendingOrder(testData.activeHold(event, u1, List.of(event.seatId(1), event.seatId(2)))));
             var client = api.asUser(u1.id());
             Instant now = clock.instant();
-            long confirmDelay = ThreadLocalRandom.current().nextLong(0, 12_000_000L);
+            RaceDelay delay = RaceDelay.alternating(t, Duration.ofMillis(12));
             String[] cancelStateChangedStatus = new String[1];
 
             Map<String, Integer> counts = RaceRunner.race(2, i -> {
                 if (i == 0) {
-                    LockSupport.parkNanos(confirmDelay);
+                    delay.beforeFirst();
                     ConfirmResult res = captureAndConfirm(attempt.orderId(), attempt.id(), attempt.amountMinor(), now);
                     return res instanceof ConfirmResult.Confirmed ? "CONFIRMED" : "REJECTED_" + ((ConfirmResult.Rejected) res).reason();
                 }
+                delay.beforeSecond();
                 var r = client.post("/orders/" + attempt.orderId() + "/cancel", cancelBody("PENDING_PAYMENT"));
                 if ("ORDER_STATE_CHANGED".equals(r.code())) {
                     cancelStateChangedStatus[0] = r.json().get("orderStatus").asString();
@@ -164,20 +164,15 @@ class OrderRaceIT extends OrderTestSupport {
                     testData.pendingOrder(testData.activeHold(event, u1, List.of(event.seatId(1), event.seatId(2)))));
             Instant afterDeadline = t0.plus(Duration.ofMinutes(13));
             clock.set(afterDeadline);
-            long confirmDelay = (t % 2 == 0) ? 0L : ThreadLocalRandom.current().nextLong(0, 3_000_000L);
-            long expireDelay = (t % 2 == 0) ? ThreadLocalRandom.current().nextLong(0, 3_000_000L) : 0L;
+            RaceDelay delay = RaceDelay.alternating(t, Duration.ofMillis(3));
 
             Map<String, Integer> counts = RaceRunner.race(2, i -> {
                 if (i == 0) {
-                    if (confirmDelay > 0L) {
-                        LockSupport.parkNanos(confirmDelay);
-                    }
+                    delay.beforeFirst();
                     ConfirmResult res = captureAndConfirm(attempt.orderId(), attempt.id(), attempt.amountMinor(), afterDeadline);
                     return res instanceof ConfirmResult.Confirmed ? "CONFIRMED" : "REJECTED_" + ((ConfirmResult.Rejected) res).reason();
                 }
-                if (expireDelay > 0L) {
-                    LockSupport.parkNanos(expireDelay);
-                }
+                delay.beforeSecond();
                 boolean expired = retryingTransaction.run(ErrorCode.BUSY,
                         () -> orderPaymentApi.expire(attempt.orderId(), afterDeadline));
                 return expired ? "EXPIRED_TRUE" : "EXPIRED_FALSE";

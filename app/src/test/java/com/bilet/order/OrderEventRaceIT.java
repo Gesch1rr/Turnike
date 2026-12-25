@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.bilet.messaging.api.QueueNames;
 import com.bilet.order.api.ConfirmResult;
 import com.bilet.order.api.RefundReason;
+import com.bilet.support.RaceDelay;
 import com.bilet.support.RaceRunner;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,8 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.locks.LockSupport;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -35,15 +34,16 @@ class OrderEventRaceIT extends OrderTestSupport {
             var attempt = testData.orderWithOpenAttempt(
                     testData.pendingOrder(testData.activeHold(event, u1, List.of(event.seatId(1), event.seatId(2)))));
             Instant now = clock.instant();
-            long confirmDelay = ThreadLocalRandom.current().nextLong(0, 12_000_000L);
+            RaceDelay delay = RaceDelay.alternating(t, Duration.ofMillis(12));
             var adminClient = api.asAdmin(admin.id());
 
             Map<String, Integer> counts = RaceRunner.race(2, i -> {
                 if (i == 0) {
-                    LockSupport.parkNanos(confirmDelay);
+                    delay.beforeFirst();
                     ConfirmResult res = captureAndConfirm(attempt.orderId(), attempt.id(), attempt.amountMinor(), now);
                     return res instanceof ConfirmResult.Confirmed ? "CONFIRMED" : "REJECTED_" + ((ConfirmResult.Rejected) res).reason();
                 }
+                delay.beforeSecond();
                 var resp = adminClient.post("/admin/events/" + event.id() + "/cancel", null);
                 jobs.run("OutboxPublisher", now);
                 return resp.summary();
@@ -105,13 +105,14 @@ class OrderEventRaceIT extends OrderTestSupport {
             clock.set(hold.expiresAt());
             var u1Client = api.asUser(u1.id()).withDrift(Duration.ofMillis(-500));
             var u2Client = api.asUser(u2.id()).withDrift(Duration.ofMillis(500));
-            long delay = ThreadLocalRandom.current().nextLong(0, 6_000_000L);
+            RaceDelay delay = RaceDelay.alternating(t, Duration.ofMillis(6));
 
             Map<String, Integer> counts = RaceRunner.race(2, i -> {
                 if (i == 0) {
-                    LockSupport.parkNanos(delay);
+                    delay.beforeFirst();
                     return "ORD:" + u1Client.post("/orders", createOrderBody(hold.id())).summary();
                 }
+                delay.beforeSecond();
                 return "HLD:" + u2Client.post("/events/" + event.id() + "/holds", Map.of("seatIds", List.of(event.seatId(1)))).summary();
             });
 

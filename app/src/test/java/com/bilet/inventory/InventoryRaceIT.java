@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.bilet.common.api.ApiException;
 import com.bilet.common.api.ErrorCode;
 import com.bilet.common.api.Role;
+import com.bilet.support.RaceDelay;
 import com.bilet.support.RaceRunner;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,8 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -106,11 +105,11 @@ class InventoryRaceIT extends InventoryIntegrationTest {
             Instant boundary = hold.expiresAt();
             clock.set(boundary);
             var u2 = api.asUser(u2User.id());
-            long delayNanos = ThreadLocalRandom.current().nextLong(0, 8_000_000L);
+            RaceDelay delay = RaceDelay.alternating(t, Duration.ofMillis(8));
 
             Map<String, Integer> counts = RaceRunner.race(2, i -> {
                 if (i == 0) {
-                    LockSupport.parkNanos(delayNanos);
+                    delay.beforeFirst();
                     try {
                         checkoutViaInventoryApi(hold.id(), u1User.id(), boundary.minusMillis(500));
                         return "ORDER";
@@ -118,6 +117,7 @@ class InventoryRaceIT extends InventoryIntegrationTest {
                         return ex.code().name();
                     }
                 }
+                delay.beforeSecond();
                 return u2.withDrift(Duration.ofMillis(500))
                         .post("/events/" + event.id() + "/holds", holdBody(List.of(event.seatId(1))))
                         .summary();
