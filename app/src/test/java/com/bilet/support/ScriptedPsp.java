@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.awaitility.Awaitility;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -64,10 +65,15 @@ public final class ScriptedPsp implements AutoCloseable {
 
     public void reset() {
         hangLatch.getAndSet(new CountDownLatch(1)).countDown();
+        if (inFlight.get() > 0) {
+            Awaitility.await()
+                    .atMost(Duration.ofSeconds(5))
+                    .pollInterval(Duration.ofMillis(1))
+                    .until(() -> inFlight.get() == 0);
+        }
         payments.clear(); refunds.clear(); paymentQueue.clear(); refundScript.clear(); endpointCalls.clear(); refCalls.clear();
         defaultPayment.set(PspBehavior.capture()); defaultRefund.set("OK");
-        cancelMode.set("NORMAL"); cancelDelay.set(Duration.ZERO);
-        inFlight.set(0); inFlightCancels.set(0); maxConcurrentCancels.set(0);
+        cancelMode.set("NORMAL"); cancelDelay.set(Duration.ZERO); maxConcurrentCancels.set(0);
         capturedTotal.set(0); refundedTotal.set(0); onPaymentRequest = null;
     }
 
