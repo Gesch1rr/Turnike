@@ -1,0 +1,55 @@
+services:
+  app:
+    profiles: ["tek"]
+
+  app-1:
+    extends:
+      file: compose.yaml
+      service: app
+    image: turnike-yuk-app
+    environment:
+      APP_RATE_LIMIT_ENABLED: ${ISTEK_SINIRI:-false}
+      APP_GATE_ENABLED: ${KAPI:-true}
+    ports: !override
+      - "127.0.0.1:8081:8080"
+
+  app-2:
+    extends:
+      file: compose.yaml
+      service: app
+    image: turnike-yuk-app
+    environment:
+      APP_RATE_LIMIT_ENABLED: ${ISTEK_SINIRI:-false}
+      APP_GATE_ENABLED: ${KAPI:-true}
+      APP_CLOCK_OFFSET: ${APP2_SAAT_FARKI:-0s}
+    ports: !override
+      - "127.0.0.1:8082:8080"
+
+  fake-psp:
+    environment:
+      FAKE_PSP_WEBHOOK_URL: http://app-2:8080/api/v1/psp/webhooks
+
+  mailpit:
+    environment:
+      MP_DATABASE: /tmp/mailpit.db
+      MP_MAX_MESSAGES: 0
+
+  k6:
+    image: grafana/k6:${K6_SURUMU:-2.4.0}
+    profiles: ["k6"]
+    user: "0:0"
+    working_dir: /is
+    volumes:
+      - .:/is
+    environment:
+      ORNEKLER: http://app-1:8080,http://app-2:8080
+      JWT_SECRET:
+      ADMIN_EMAIL:
+      ADMIN_PASSWORD:
+      OZET:
+      SURE_SN:
+      SABIT_HIZ:
+      KOLTUK:
+      KESINTI_VAR:
+      BAGLANTI_YENILE:
+      YARIM_KALAN_YASAK:
