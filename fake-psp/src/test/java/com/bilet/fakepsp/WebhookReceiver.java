@@ -29,6 +29,7 @@ final class WebhookReceiver implements AutoCloseable {
         this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         this.server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         this.server.createContext("/api/v1/psp/webhooks", exchange -> {
+            long receivedNanos = System.nanoTime();
             byte[] bodyBytes = exchange.getRequestBody().readAllBytes();
             String rawBody = new String(bodyBytes, StandardCharsets.UTF_8);
             String signature = exchange.getRequestHeaders().getFirst("Psp-Signature");
@@ -41,7 +42,8 @@ final class WebhookReceiver implements AutoCloseable {
                     json.path("merchantReference").asString(),
                     json.path("paymentId").asString(),
                     json.path("amountMinor").asLong(),
-                    json.path("occurredAt").asString());
+                    json.path("occurredAt").asString(),
+                    receivedNanos);
             received.add(event);
             int status = responder.apply(event);
             exchange.sendResponseHeaders(status, -1);
@@ -127,5 +129,6 @@ final class WebhookReceiver implements AutoCloseable {
             String merchantReference,
             String paymentId,
             long amountMinor,
-            String occurredAt) {}
+            String occurredAt,
+            long receivedNanos) {}
 }

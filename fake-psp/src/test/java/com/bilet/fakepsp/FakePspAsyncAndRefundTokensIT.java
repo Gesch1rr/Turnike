@@ -103,15 +103,14 @@ class FakePspAsyncAndRefundTokensIT {
     @Test
     void tok_timeout_ok_captures_immediately_while_delaying_response_and_webhook() throws Exception {
         String ref = UUID.randomUUID().toString();
+        assertThat(client.getPayment(ref).status()).isEqualTo(404);
+
         long startNanos = System.nanoTime();
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var future = pool.submit(() -> client.createPayment(ref, 18_000, "tok_timeout_ok"));
-            await().atMost(Duration.ofSeconds(1)).untilAsserted(() -> {
-                var get = client.getPayment(ref);
-                assertThat(get.status()).isEqualTo(200);
-                assertThat(get.json().path("status").asString()).isEqualTo("CAPTURED");
-            });
-            assertThat(receiver.forReference(ref)).isEmpty();
+            var firstSeen = await().atMost(Duration.ofSeconds(1))
+                    .until(() -> client.getPayment(ref), get -> get.status() == 200);
+            assertThat(firstSeen.json().path("status").asString()).isEqualTo("CAPTURED");
             var res = future.get();
             long elapsedMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             assertThat(res.status()).isEqualTo(200);
@@ -122,6 +121,8 @@ class FakePspAsyncAndRefundTokensIT {
             var hooks = receiver.forReference(ref);
             assertThat(hooks).hasSize(1);
             assertThat(hooks.getFirst().type()).isEqualTo("payment.captured");
+            assertThat(Duration.ofNanos(hooks.getFirst().receivedNanos() - startNanos))
+                    .isGreaterThanOrEqualTo(Duration.ofMillis(200));
         });
     }
 
