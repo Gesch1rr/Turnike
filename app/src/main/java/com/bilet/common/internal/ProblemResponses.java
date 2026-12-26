@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import org.hibernate.TransactionException;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -35,6 +36,7 @@ final class ProblemResponses {
     );
 
     private static final Set<String> UNSTORABLE_SQL_STATES = Set.of("22008", "22021");
+    private static final String CLOSED_CONNECTION_MESSAGE = "Connection is closed";
 
     private ProblemResponses() {}
 
@@ -118,7 +120,8 @@ final class ProblemResponses {
                     || cur instanceof PessimisticLockingFailureException
                     || cur instanceof TransientDataAccessResourceException
                     || cur instanceof SQLTransientConnectionException
-                    || cur instanceof SQLTimeoutException) {
+                    || cur instanceof SQLTimeoutException
+                    || isClosedConnection(cur)) {
                 return true;
             }
             if (cur instanceof SQLException sqlEx && hasBusySqlState(sqlEx)) {
@@ -136,11 +139,21 @@ final class ProblemResponses {
 
     static boolean isUnstorableValue(Throwable ex) {
         for (Throwable cur = ex; cur != null; cur = cur.getCause()) {
-            if (cur instanceof SQLException sqlEx && UNSTORABLE_SQL_STATES.contains(sqlEx.getSQLState())) {
+            if (cur instanceof SQLException sqlEx
+                    && sqlEx.getSQLState() != null
+                    && UNSTORABLE_SQL_STATES.contains(sqlEx.getSQLState())) {
                 return true;
             }
         }
         return false;
+    }
+
+    // Kopan bağlantıyı havuz kapatır, ardından gelen rollback hatası SQLSTATE taşımaz ve asıl hatayı örter.
+    private static boolean isClosedConnection(Throwable ex) {
+        return ex instanceof TransactionException
+                && ex.getCause() instanceof SQLException sqlEx
+                && sqlEx.getSQLState() == null
+                && CLOSED_CONNECTION_MESSAGE.equals(sqlEx.getMessage());
     }
 
     private static boolean hasBusySqlState(SQLException sqlEx) {
