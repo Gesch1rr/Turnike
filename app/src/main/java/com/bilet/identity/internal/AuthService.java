@@ -23,6 +23,7 @@ class AuthService implements UserDirectory {
     private final AppUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenIssuer tokenIssuer;
+    private final RefreshTokenService refreshTokens;
     private final Clock clock;
     private final TransactionTemplate tx;
 
@@ -30,12 +31,14 @@ class AuthService implements UserDirectory {
             AppUserRepository users,
             PasswordEncoder passwordEncoder,
             JwtTokenIssuer tokenIssuer,
+            RefreshTokenService refreshTokens,
             Clock clock,
             PlatformTransactionManager transactionManager
     ) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokenIssuer = tokenIssuer;
+        this.refreshTokens = refreshTokens;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
     }
@@ -67,7 +70,7 @@ class AuthService implements UserDirectory {
         }
     }
 
-    JwtTokenIssuer.IssuedToken login(String rawEmail, String rawPassword) {
+    RefreshTokenService.TokenPair login(String rawEmail, String rawPassword) {
         String normalizedEmail = EmailNormalizer.normalize(rawEmail);
         List<InvalidField> errors = new ArrayList<>();
         if (normalizedEmail.isEmpty()) {
@@ -89,7 +92,9 @@ class AuthService implements UserDirectory {
         if (!passwordEncoder.matches(rawPassword, user.passwordHash())) {
             throw new ApiException(ErrorCode.BAD_CREDENTIALS);
         }
-        return tokenIssuer.issue(user.id(), user.role());
+        JwtTokenIssuer.IssuedToken access = tokenIssuer.issue(user.id(), user.role());
+        String refresh = refreshTokens.issue(user.id());
+        return new RefreshTokenService.TokenPair(access, refresh);
     }
 
     @Override

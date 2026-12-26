@@ -95,7 +95,12 @@ app:
     jwt:
       secret: ${JWT_SECRET:}
       issuer: bilet
-      ttl: 60m
+      ttl: 15m
+    refresh:
+      ttl: 7d
+      reuse-grace: 10s
+      cookie-secure: true
+      cleanup-batch-size: 1000
     bootstrap-admin:
       email: ${BOOTSTRAP_ADMIN_EMAIL:}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:}
@@ -178,3 +183,5 @@ app:
       interval: 500ms
     cleanup:
       cron: "0 20 3 * * *"
+    refresh-token-cleanup:
+      cron: "0 30 3 * * *"

@@ -32,6 +32,7 @@ final class SqlConstantInspector {
             Map.entry("outbox_event", "messaging"),
             Map.entry("processed_message", "messaging"),
             Map.entry("app_user", "identity"),
+            Map.entry("refresh_token", "identity"),
             Map.entry("event", "catalog"),
             Map.entry("event_seat", "inventory"),
             Map.entry("seat_hold", "inventory"),

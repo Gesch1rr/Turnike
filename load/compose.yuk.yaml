@@ -8,6 +8,7 @@ services:
       service: app
     image: turnike-yuk-app
     environment:
+      APP_AUTH_JWT_TTL: 60m
       APP_RATE_LIMIT_ENABLED: ${ISTEK_SINIRI:-false}
       APP_GATE_ENABLED: ${KAPI:-true}
       SERVER_TOMCAT_MBEANREGISTRY_ENABLED: "true"
@@ -20,6 +21,7 @@ services:
       service: app
     image: turnike-yuk-app
     environment:
+      APP_AUTH_JWT_TTL: 60m
       APP_RATE_LIMIT_ENABLED: ${ISTEK_SINIRI:-false}
       APP_GATE_ENABLED: ${KAPI:-true}
       APP_CLOCK_OFFSET: ${APP2_SAAT_FARKI:-0s}

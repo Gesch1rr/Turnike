@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 public abstract class IntegrationTest {
 
     private static final String TRUNCATE_ALL =
-            "TRUNCATE TABLE app_user, event, seat_hold, event_seat, orders, order_item, "
+            "TRUNCATE TABLE app_user, refresh_token, event, seat_hold, event_seat, orders, order_item, "
                     + "ticket, payment_attempt, refund, psp_webhook, outbox_event, processed_message "
                     + "RESTART IDENTITY CASCADE";
 

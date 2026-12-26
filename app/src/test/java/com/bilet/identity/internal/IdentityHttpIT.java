@@ -71,7 +71,7 @@ class IdentityHttpIT extends IntegrationTest {
         String token1 = login1.json().get("accessToken").asString();
         assertThat(logs.contains(token1)).isFalse();
 
-        clock.advance(Duration.ofMinutes(59));
+        clock.advance(Duration.ofMinutes(14));
         assertThat(api.withToken(token1).get("/admin/events").summary()).isEqualTo("403 FORBIDDEN");
 
         clock.advance(Duration.ofMinutes(3));
