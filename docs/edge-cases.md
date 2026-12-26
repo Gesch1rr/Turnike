@@ -38,6 +38,11 @@ GEN-10, GEN-11 ve GEN-12'yi her modül kendi uçları ve işleri için ayrıca t
 | AUTH-07 | Kayıt isteğinde `"role": "ADMIN"` var | Alan yok sayılır, hesap USER olur | HTTP |
 | AUTH-08 | Aynı IP ve e-posta için dakikada 5'ten fazla giriş, ya da aynı IP'den dakikada 20'den fazla giriş ve kayıt | 429 `RATE_LIMITED` ve `Retry-After`. Redis kapalıysa sınır uygulanmaz, `ratelimit.bypassed` artar | HTTP |
 | AUTH-09 | İki instance aynı anda ilk kez açılır, ikisi de ilk admin hesabını oluşturmaya çalışır | Hesap bir kez oluşur (`ON CONFLICT DO NOTHING`). Sistemde ADMIN varsa değişkenler okunmaz. E-posta USER olarak kayıtlıysa uygulama açıklayıcı hatayla durur | yarış |
+| AUTH-10 | İki sekme aynı refresh token'la aynı anda yeniler | Biri 200, diğeri 401 `INVALID_REFRESH_TOKEN`, oturumlar kapanmaz | yarış |
+| AUTH-11 | Döndürülmüş refresh token pencere (10 sn) geçtikten sonra yeniden gelir | 401, kullanıcının bütün refresh token'ları iptal edilir | HTTP |
+| AUTH-12 | Süresi dolmuş, iptal edilmiş, bilinmeyen ya da eksik refresh token | Hepsinde aynı 401 `INVALID_REFRESH_TOKEN` | HTTP |
+| AUTH-13 | Çıkış iki kez ya da çerezsiz çağrılır | 204, çıkıştan sonra aynı çerezle yenileme 401 | HTTP |
+| AUTH-14 | Temizlik işi | Yalnız süresi dolmuş satırları siler, iptal edilmiş ama süresi dolmamış satır kalır | DB |
 
 ## CAT: etkinlik
 

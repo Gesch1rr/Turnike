@@ -62,6 +62,9 @@ class IdentityRateLimitHttpIT extends IntegrationTest {
         var login22 = api.post("/auth/login", Map.of("email", "ip1@x.com", "password", "parola-12345"));
         assertThat(login22.summary()).isEqualTo("429 RATE_LIMITED");
 
+        assertThat(api.post("/auth/refresh", null).summary()).isEqualTo("429 RATE_LIMITED");
+        assertThat(api.post("/auth/logout", null).summary()).isEqualTo("429 RATE_LIMITED");
+
         int count = jdbc.sql("SELECT count(*) FROM app_user").query(Integer.class).single();
         assertThat(count).isEqualTo(10);
     }

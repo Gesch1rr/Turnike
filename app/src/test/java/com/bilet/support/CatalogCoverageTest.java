@@ -26,7 +26,7 @@ public class CatalogCoverageTest {
         assertThat(catalogPath).as("docs/edge-cases.md must exist").exists();
 
         Set<String> expectedIds = readCatalogIds(catalogPath);
-        assertThat(expectedIds).hasSize(136);
+        assertThat(expectedIds).hasSize(141);
 
         Path testRoot = resolveTestRoot();
         Set<String> coveredIds = scanCoveredIds(testRoot);

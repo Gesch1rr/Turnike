@@ -8,6 +8,8 @@ import com.bilet.common.api.ErrorCode;
 import com.bilet.common.api.Role;
 import com.bilet.identity.api.UserDirectory;
 import com.bilet.support.IntegrationTest;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
@@ -102,5 +104,45 @@ class IdentityDbIT extends IntegrationTest {
                 .isInstanceOf(ApiException.class)
                 .extracting(ex -> ((ApiException) ex).code())
                 .isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void AUTH_14_temizlik_isi_yalniz_suresi_dolmuslari_siler() {
+        var u1 = testData.u1();
+        Instant t0 = clock.instant();
+        OffsetDateTime past = OffsetDateTime.ofInstant(t0.minusSeconds(1), ZoneOffset.UTC);
+        OffsetDateTime future = OffsetDateTime.ofInstant(t0.plus(Duration.ofDays(3)), ZoneOffset.UTC);
+        OffsetDateTime created = OffsetDateTime.ofInstant(t0.minus(Duration.ofDays(8)), ZoneOffset.UTC);
+
+        jdbc.sql("INSERT INTO refresh_token (id, user_id, token_hash, expires_at, created_at) "
+                        + "SELECT gen_random_uuid(), :uid, md5(g::text) || md5((g + 10000)::text), :exp, :cr "
+                        + "FROM generate_series(1, 1200) g")
+                .param("uid", u1.id()).param("exp", past).param("cr", created).update();
+        jdbc.sql("INSERT INTO refresh_token (id, user_id, token_hash, expires_at, revoked_at, created_at) "
+                        + "VALUES (gen_random_uuid(), :uid, :h, :exp, :rev, :cr)")
+                .param("uid", u1.id()).param("h", EmailNormalizer.sha256Hex("exp-revoked"))
+                .param("exp", past).param("rev", past).param("cr", created).update();
+        jdbc.sql("INSERT INTO refresh_token (id, user_id, token_hash, expires_at, created_at) "
+                        + "VALUES (gen_random_uuid(), :uid, :h, :exp, :cr)")
+                .param("uid", u1.id()).param("h", EmailNormalizer.sha256Hex("live-active"))
+                .param("exp", future).param("cr", created).update();
+        jdbc.sql("INSERT INTO refresh_token (id, user_id, token_hash, expires_at, revoked_at, created_at) "
+                        + "VALUES (gen_random_uuid(), :uid, :h, :exp, :rev, :cr)")
+                .param("uid", u1.id()).param("h", EmailNormalizer.sha256Hex("live-revoked"))
+                .param("exp", future).param("rev", past).param("cr", created).update();
+        jdbc.sql("INSERT INTO refresh_token (id, user_id, token_hash, expires_at, rotated_at, created_at) "
+                        + "VALUES (gen_random_uuid(), :uid, :h, :exp, :rot, :cr)")
+                .param("uid", u1.id()).param("h", EmailNormalizer.sha256Hex("live-rotated"))
+                .param("exp", future).param("rot", past).param("cr", created).update();
+
+        sqlCounter.reset();
+        jobs.run("RefreshTokenCleanupJob", t0);
+
+        var remaining = jdbc.sql("SELECT token_hash FROM refresh_token").query(String.class).list();
+        assertThat(remaining).containsExactlyInAnyOrder(
+                EmailNormalizer.sha256Hex("live-active"),
+                EmailNormalizer.sha256Hex("live-revoked"),
+                EmailNormalizer.sha256Hex("live-rotated"));
+        assertThat(sqlCounter.countContaining("DELETE FROM refresh_token")).isGreaterThanOrEqualTo(2);
     }
 }
