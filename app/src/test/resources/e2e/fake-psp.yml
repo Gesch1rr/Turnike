@@ -1,0 +1,8 @@
+fake-psp:
+  webhook-url: http://app-2:8080/api/v1/psp/webhooks
+  delays:
+    async-ok: 1s
+    timeout-ok: 3s
+    timeout-lost: 3s
+    late-ok: 40s
+  webhook-retry-delays: [1s, 1s, 2s, 3s, 5s]

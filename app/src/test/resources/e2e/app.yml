@@ -1,0 +1,36 @@
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        retry:
+          initial-interval: 200ms
+          multiplier: 2.5
+          max-interval: 1s
+
+app:
+  rate-limit:
+    enabled: false
+  hold:
+    ttl: 20s
+  order:
+    min-payment-window: 10s
+  payment:
+    psp-read-timeout: 1s
+    deadline-grace: 3s
+    deadline-max-wait: 10s
+    reconcile-unknown-cancel-after: 3s
+    reconcile-retry-delays: [1s, 2s, 3s, 5s, 5s, 5s]
+  refund:
+    missing-record-after: 10s
+    retry-delays: [1s, 2s, 3s, 4s, 5s, 5s]
+  outbox:
+    retry-delay: 2s
+  jobs:
+    hold-expiry:
+      interval: 1s
+    payment-deadline:
+      interval: 1s
+    payment-reconcile:
+      interval: 1s
+    refund:
+      interval: 1s

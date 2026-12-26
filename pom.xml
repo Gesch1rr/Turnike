@@ -17,8 +17,8 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>app</module>
         <module>fake-psp</module>
+        <module>app</module>
     </modules>
 
     <properties>
