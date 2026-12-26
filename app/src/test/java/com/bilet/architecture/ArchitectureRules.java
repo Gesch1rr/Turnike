@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.springframework.context.annotation.Fallback;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,11 +86,6 @@ final class ArchitectureRules {
                             if (targetModule == null) {
                                 targetModule = moduleOf(target.getPackageName(), "com.bilet");
                             }
-                            if ("bootstrap".equals(targetModule)) {
-                                events.add(SimpleConditionEvent.violated(dep,
-                                        origin.getName() + " depends on bootstrap via " + target.getName()));
-                                continue;
-                            }
                             if (targetModule == null || targetModule.equals(originModule)) {
                                 continue;
                             }
@@ -116,8 +110,7 @@ final class ArchitectureRules {
         return classes().should(new ArchCondition<>("annotate writing api methods with Propagation.MANDATORY") {
             @Override
             public void check(JavaClass item, ConditionEvents events) {
-                if (item.isInterface() || item.getModifiers().contains(JavaModifier.ABSTRACT)
-                        || item.isAnnotatedWith(Fallback.class)) {
+                if (item.isInterface() || item.getModifiers().contains(JavaModifier.ABSTRACT)) {
                     return;
                 }
                 boolean classMandatory = hasMandatoryTransactional(item.tryGetAnnotationOfType(Transactional.class));

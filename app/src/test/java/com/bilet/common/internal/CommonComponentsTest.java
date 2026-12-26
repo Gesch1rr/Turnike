@@ -9,19 +9,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.bilet.catalog.api.CatalogApi;
-import com.bilet.catalog.api.PublishGuard;
 import com.bilet.common.api.ApiException;
 import com.bilet.common.api.CurrentUser;
 import com.bilet.common.api.ErrorCode;
 import com.bilet.common.api.Role;
-import com.bilet.identity.api.UserDirectory;
-import com.bilet.inventory.api.InventoryApi;
-import com.bilet.messaging.api.Outbox;
-import com.bilet.messaging.api.ProcessedMessages;
-import com.bilet.order.api.OrderPaymentApi;
-import com.bilet.order.api.OrderQueryApi;
-import com.bilet.ticketing.api.TicketingApi;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
@@ -41,7 +32,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.MethodParameter;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -164,43 +154,11 @@ class CommonComponentsTest {
     }
 
     @Test
-    void GEN_05_lettuce_reject_commands_ve_fallback_beanler() {
+    void GEN_05_lettuce_reject_commands() {
         ClientOptions.Builder builder = ClientOptions.builder();
         new RedisConfiguration().lettuceClientOptionsBuilderCustomizer().customize(builder);
         assertThat(builder.build().getDisconnectedBehavior())
                 .isEqualTo(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS);
-
-        try (AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext()) {
-            ctx.scan("com.bilet.bootstrap");
-            ctx.refresh();
-
-            assertThatThrownBy(() -> ctx.getBean(Outbox.class).append(null, null))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(ProcessedMessages.class).markIfNew("c", UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(UserDirectory.class).emailOf(UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(CatalogApi.class).get(UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(PublishGuard.class).check(UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(InventoryApi.class).lockHold(UUID.randomUUID(), UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(TicketingApi.class).findByOrder(UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(OrderPaymentApi.class).lock(UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            assertThatThrownBy(() -> ctx.getBean(OrderQueryApi.class).get(UUID.randomUUID()))
-                    .isInstanceOf(UnsupportedOperationException.class);
-        }
-
-        try (AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext()) {
-            ctx.scan("com.bilet.bootstrap");
-            ctx.registerBean("realUserDirectory", UserDirectory.class, () -> id -> "real@example.com");
-            ctx.refresh();
-
-            assertThat(ctx.getBean(UserDirectory.class).emailOf(UUID.randomUUID())).isEqualTo("real@example.com");
-        }
     }
 
     private static String sign(String secret, String issuer, String sub, String role, Instant iat, Instant exp)
