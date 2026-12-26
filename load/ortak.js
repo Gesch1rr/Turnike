@@ -71,6 +71,7 @@ function gonder(ornek, yontem, yol, { govde, token, anahtar, etiketler } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (anahtar) headers['Idempotency-Key'] = anahtar;
+  if (yontem === 'GET' && yol.endsWith('/seats')) headers['Accept-Encoding'] = 'gzip';
   const adres = `${ORNEKLER[ornek % ORNEKLER.length]}/api/v1${yol}`;
   return http.request(yontem, adres, govde ? JSON.stringify(govde) : null, { headers, tags: etiketler });
 }

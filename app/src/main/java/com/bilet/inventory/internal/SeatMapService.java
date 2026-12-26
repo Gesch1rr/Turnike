@@ -8,9 +8,15 @@ import com.bilet.inventory.internal.InventoryDtos.SeatMapResponse;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.UUID;
+import java.util.zip.GZIPOutputStream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,11 +24,14 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 class SeatMapService {
 
+    record SeatMapPayload(byte[] json, byte[] gzip, String etag) {
+    }
+
     private final CatalogApi catalogApi;
     private final SeatRepository seatRepository;
     private final Clock clock;
     private final JsonMapper jsonMapper;
-    private final Cache<UUID, byte[]> cache;
+    private final Cache<UUID, SeatMapPayload> cache;
 
     SeatMapService(
             CatalogApi catalogApi,
@@ -47,14 +56,25 @@ class SeatMapService {
                 .build();
     }
 
-    byte[] getSeatMapJson(UUID eventId) {
+    SeatMapPayload getSeatMap(UUID eventId) {
         return cache.get(eventId, this::load);
     }
 
-    private byte[] load(UUID eventId) {
+    private SeatMapPayload load(UUID eventId) {
         if (catalogApi.get(eventId).status() == EventStatus.DRAFT) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
-        return jsonMapper.writeValueAsBytes(new SeatMapResponse(seatRepository.findSeatMap(eventId, clock.instant())));
+        byte[] json = jsonMapper.writeValueAsBytes(
+                new SeatMapResponse(seatRepository.findSeatMap(eventId, clock.instant())));
+        ByteArrayOutputStream gzip = new ByteArrayOutputStream();
+        try (GZIPOutputStream out = new GZIPOutputStream(gzip)) {
+            out.write(json);
+            out.finish();
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(json);
+            return new SeatMapPayload(json, gzip.toByteArray(),
+                    "W/\"" + HexFormat.of().formatHex(hash, 0, 16) + "\"");
+        } catch (IOException | NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

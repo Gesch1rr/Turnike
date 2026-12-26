@@ -16,6 +16,6 @@ en_cok "harita sorgusu" "$sorgu" $((${#ORNEK_PORTLARI[@]} * (SURE_SN + 1) + HAZI
 
 not_al "$(k6_degeri 'cevap{name:harita}' count) okuma, $sorgu harita sorgusu"
 not_al "okuma p95 $(k6_degeri 'http_req_duration{name:harita}' 'p(95)') ms"
-not_al "cevap $(k6_degeri cevap_bayti med) bayt, saniyede $(bol "$(k6_degeri data_received rate)" 1048576) MB"
+not_al "açılmış cevap $(k6_degeri cevap_bayti med) bayt, ağdan gelen $(k6_degeri data_received count) bayt, saniyede $(bol "$(k6_degeri data_received rate)" 1048576) MB"
 not_al "koltuk haritaya en geç $(k6_degeri yansima max) ms sonra yansıdı"
 not_al "başlatılamayan istek $(k6_degeri dropped_iterations count)"

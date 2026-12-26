@@ -5,7 +5,12 @@ import com.bilet.inventory.internal.InventoryDtos.CreateHoldRequest;
 import com.bilet.inventory.internal.InventoryDtos.HoldResponse;
 import com.bilet.inventory.internal.InventoryDtos.SeatPlanRequest;
 import com.bilet.inventory.internal.InventoryDtos.SeatPlanResponse;
+import com.bilet.inventory.internal.SeatMapService.SeatMapPayload;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,8 +45,28 @@ class InventoryController {
     }
 
     @GetMapping(path = "/events/{id}/seats", produces = MediaType.APPLICATION_JSON_VALUE)
-    byte[] getSeatMap(@PathVariable("id") UUID eventId) {
-        return seatMapService.getSeatMapJson(eventId);
+    ResponseEntity<byte[]> getSeatMap(
+            @PathVariable("id") UUID eventId,
+            @RequestHeader(name = HttpHeaders.ACCEPT_ENCODING, defaultValue = "") String acceptEncoding,
+            @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, defaultValue = "") String ifNoneMatch
+    ) {
+        SeatMapPayload map = seatMapService.getSeatMap(eventId);
+        boolean anyVersion = ifNoneMatch.equals("*");
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(anyVersion ? HttpStatus.NOT_MODIFIED : HttpStatus.OK)
+                .eTag(map.etag())
+                .varyBy(HttpHeaders.ACCEPT_ENCODING)
+                .cacheControl(CacheControl.noCache());
+        if (anyVersion) {
+            return response.build();
+        }
+        return acceptsGzip(acceptEncoding)
+                ? response.header(HttpHeaders.CONTENT_ENCODING, "gzip").body(map.gzip())
+                : response.body(map.json());
+    }
+
+    static boolean acceptsGzip(String acceptEncoding) {
+        return Arrays.stream(acceptEncoding.toLowerCase(Locale.ROOT).replaceAll("\\s", "").split(","))
+                .anyMatch(e -> e.equals("gzip") || e.startsWith("gzip;q=") && !e.matches("gzip;q=0(\\.0*)?"));
     }
 
     @PostMapping("/events/{id}/holds")

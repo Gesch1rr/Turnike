@@ -3,11 +3,18 @@ package com.bilet.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -131,7 +138,9 @@ class InventoryHttpIT extends InventoryIntegrationTest {
         var draft = testData.draftEvent(12);
         var u1 = api.asUser(testData.u1().id());
 
-        assertThat(api.get("/events/" + draft.id() + "/seats").summary()).isEqualTo("404 NOT_FOUND");
+        var map = api.withHeader("Accept-Encoding", "gzip").get("/events/" + draft.id() + "/seats");
+        assertThat(map.summary()).isEqualTo("404 NOT_FOUND");
+        assertThat(map.headers()).doesNotContainKeys("etag", "content-encoding");
         assertThat(u1.post("/events/" + draft.id() + "/holds", holdBody(List.of(draft.seatId(1)))).summary())
                 .isEqualTo("404 NOT_FOUND");
     }
@@ -153,6 +162,49 @@ class InventoryHttpIT extends InventoryIntegrationTest {
                 {"id":%d,"section":"A","row":"1","number":1,"priceMinor":10000,"available":true},\
                 {"id":%d,"section":"A","row":"1","number":2,"priceMinor":10000,"available":false}]}"""
                 .formatted(event.seatId(1), event.seatId(2)));
+    }
+
+    @Test
+    void INV_30_etiketi_guncel_istemci_304_eskiyen_istemci_yeni_haritayi_alir() {
+        var event = testData.standardEvent();
+        String path = "/events/" + event.id() + "/seats";
+        String etag = api.get(path).header("ETag");
+
+        for (String known : List.of(etag, "*", "\"a\", " + etag)) {
+            var same = api.withHeader("If-None-Match", known).get(path);
+            assertThat(same.status()).isEqualTo(304);
+            assertThat(same.body()).isEmpty();
+            assertThat(same.headers()).containsEntry("etag", List.of(etag))
+                    .containsEntry("vary", List.of("Accept-Encoding"))
+                    .containsEntry("cache-control", List.of("no-cache"));
+        }
+
+        api.asUser(testData.u1().id()).post("/events/" + event.id() + "/holds", holdBody(List.of(event.seatId(1))));
+        clock.advance(Duration.ofMillis(1001));
+        var changed = api.withHeader("If-None-Match", etag).get(path);
+        assertThat(changed.status()).isEqualTo(200);
+        assertThat(changed.header("ETag")).startsWith("W/\"").isNotEqualTo(etag);
+    }
+
+    @Test
+    void INV_31_gzip_istemeyen_ham_json_isteyen_ayni_haritayi_sikistirilmis_alir() throws Exception {
+        String path = "/events/" + testData.standardEvent().id() + "/seats";
+        var raw = api.get(path);
+        var gzip = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1" + path))
+                        .header("Accept-Encoding", "gzip").build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        byte[] json = raw.body().getBytes(StandardCharsets.UTF_8);
+
+        assertThat(raw.headers()).doesNotContainKey("content-encoding")
+                .containsEntry("content-length", List.of(String.valueOf(json.length)));
+        assertThat(gzip.headers().map()).containsEntry("content-encoding", List.of("gzip"))
+                .containsEntry("content-length", List.of(String.valueOf(gzip.body().length)))
+                .containsEntry("content-type", List.of("application/json"))
+                .containsEntry("vary", List.of("Accept-Encoding"))
+                .containsEntry("cache-control", List.of("no-cache"))
+                .doesNotContainKeys("pragma", "expires");
+        assertThat(new GZIPInputStream(new ByteArrayInputStream(gzip.body())).readAllBytes()).isEqualTo(json);
     }
 
     @Test

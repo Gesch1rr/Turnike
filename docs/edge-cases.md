@@ -88,6 +88,8 @@ GEN-10, GEN-11 ve GEN-12'yi her modül kendi uçları ve işleri için ayrıca t
 | INV-27 | Kullanıcı 10 saniyede 10'dan fazla rezervasyon isteği atar | 429 `RATE_LIMITED` | HTTP |
 | INV-28 | Kullanıcının cihaz saati yanlış | Cevapta `expiresAt` yanında `remainingSeconds` döner, geri sayım ona göre yapılır | HTTP |
 | INV-29 | DRAFT etkinliğe koltuk planı ikinci kez yüklenir | Yeni plan eskisinin yerine geçer, 500 dönmez | DB |
+| INV-30 | İstemci elindeki haritanın etiketiyle (`If-None-Match`) haritayı yeniden ister | Harita değişmediyse 304 ve boş gövde, değiştiyse 200 ve yeni etiket | HTTP |
+| INV-31 | Haritayı isteyen istemci gzip kabul etmiyor ya da `gzip;q=0` yazıyor | Ham JSON döner, `Content-Encoding` yazılmaz | HTTP |
 
 ## ORD: sipariş
 
