@@ -140,7 +140,7 @@ GEN-10, GEN-11 ve GEN-12'yi her modül kendi uçları ve işleri için ayrıca t
 | PAY-05 | PSP isteği hiç almamış | Mutabakat 30 saniye sonra referansla iptal çağırır, PSP iptal kaydı bırakır, deneme CANCELLED olur. Geç kalan istek artık para çekemez | DB |
 | PAY-06 | Uygulama deneme kaydından sonra, PSP çağrısından önce ölür | PAY-05 ile aynı yol | kaos |
 | PAY-07 | Uygulama PSP cevabını alıp yazamadan ölür | Mutabakat PSP'den okur ve onaylar | kaos |
-| PAY-08 | Webhook, HTTP cevabından önce gelir | Deneme `merchantReference` ile bulunur ve işlenir. Sonradan gelen cevap bir şey değiştirmez | DB |
+| PAY-08 | Webhook, HTTP cevabından önce gelir | Deneme `merchantReference` ile bulunur ve işlenir. Sonradan gelen cevap durumu değiştirmez, webhook'ta olmayan ret nedenini tamamlar | DB |
 | PAY-09 | Aynı webhook 20 kez aynı anda gelir | Bir kez işlenir, hepsi 200 | yarış |
 | PAY-10 | Aynı tahsilat farklı `eventId` ile tekrar gelir | Deneme zaten CAPTURED, sonuç IGNORED | DB |
 | PAY-11 | CAPTURED sonrasında geç kalmış PENDING ya da DECLINED gelir | Durum geri gitmez | birim |

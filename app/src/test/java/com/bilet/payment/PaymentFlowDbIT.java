@@ -189,6 +189,22 @@ class PaymentFlowDbIT extends PaymentIntegrationTest {
     }
 
     @Test
+    void PAY_08b_ret_webhooku_once_gelse_de_ret_nedeni_kaybolmaz() {
+        var order = testData.pendingOrder();
+        psp.decline("insufficient_funds");
+        psp.onPaymentRequest(ref -> assertThat(psp.webhook("evt-early-" + ref, "payment.declined", ref, "psp_" + ref,
+                order.totalMinor(), Map.of(), clock.instant()).status()).isEqualTo(200));
+
+        var declined = postPayment(order.userId(), order.id(), "early-decline-01", "tok_declined");
+
+        assertThat(declined.status()).isEqualTo(201);
+        assertThat(declined.json().get("status").asString()).isEqualTo("DECLINED");
+        assertThat(declined.json().get("declineCode").asString()).isEqualTo("insufficient_funds");
+        assertThat(jdbc.sql("SELECT decline_code FROM payment_attempt WHERE order_id = :id")
+                .param("id", order.id()).query(String.class).single()).isEqualTo("insufficient_funds");
+    }
+
+    @Test
     void payment_order_closed_tuketicisi_acik_denemeyi_iptal_eder() {
         var attempt = testData.orderWithOpenAttempt();
         Instant t0 = clock.instant();

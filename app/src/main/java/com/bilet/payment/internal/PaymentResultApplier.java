@@ -159,6 +159,13 @@ class PaymentResultApplier {
             PaymentAttemptRow attempt,
             PspPaymentResult result,
             Instant now) {
+        if (attempt.status() == PaymentAttemptStatus.DECLINED && result.status() == PaymentAttemptStatus.DECLINED
+                && attempt.declineCode() == null && result.declineCode() != null) {
+            attemptRepository.updateNonCaptured(
+                    result.attemptId(), result.status(), result.pspPaymentId(), result.declineCode(), now);
+            return TxApplyResult.noSideEffects(
+                    new ApplyResultView(WebhookOutcome.APPLIED, result.status(), result.declineCode(), order.status()));
+        }
         if (!PaymentStatusTransition.shouldApply(attempt.status(), result.status())) {
             return TxApplyResult.noSideEffects(
                     new ApplyResultView(WebhookOutcome.IGNORED, attempt.status(), attempt.declineCode(), order.status()));

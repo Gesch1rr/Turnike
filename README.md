@@ -13,7 +13,7 @@ Proje iki soruya odaklanır: Binlerce kişi aynı koltuğa bastığında koltuk 
 - **Kayıp ödeme yok.** Tahsil edilen her tutar ya ödenmiş bir siparişe ya da bir iadeye bağlanır.
 - **Arızaya dayanıklı.** PostgreSQL, Redis, RabbitMQ, ödeme servisi, e-posta sunucusu ve uygulamanın kendisi yük altındayken durdurulmuş, öldürülmüş ya da dondurulmuştur. Dokuz kaos senaryosunun tamamı veri tutarlılığı denetiminden geçmiştir.
 - **Uzun süreli yükte kararlı.** 30 dakikalık sabit yükte 22.708 sipariş ödenmiş, bellek kullanımı değişmemiştir.
-- **Testlerle korunur.** 66 birim, 266 entegrasyon ve 13 uçtan uca test vardır. Ele alınan 141 durum tek tek listelenmiştir.
+- **Testlerle korunur.** 66 birim, 267 entegrasyon ve 13 uçtan uca test vardır. Ele alınan 141 durum tek tek listelenmiştir.
 
 ## Mimari
 
