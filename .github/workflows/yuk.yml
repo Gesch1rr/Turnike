@@ -1,0 +1,62 @@
+name: Yük ve kaos
+
+on:
+  workflow_dispatch:
+    inputs:
+      boyut:
+        description: Koşunun boyu
+        type: choice
+        options: [kucuk, tam]
+        default: kucuk
+      senaryo:
+        description: Koşulacak senaryo
+        type: choice
+        options: [hepsi, yuk02, yuk03, yuk04, yuk05, yuk06, kaos01, kaos02, kaos03, kaos04, kaos05, kaos06, kaos07, kaos08, kaos09]
+        default: hepsi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yuk-ve-kaos
+
+env:
+  K6_SURUMU: 2.4.0
+
+jobs:
+  senaryo:
+    name: ${{ matrix.senaryo }} (${{ inputs.boyut }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        senaryo: ${{ fromJSON(inputs.senaryo != 'hepsi' && format('["{0}"]', inputs.senaryo) || '["yuk02","yuk03","yuk04","yuk05","yuk06","kaos01","kaos02","kaos03","kaos04","kaos05","kaos06","kaos07","kaos08","kaos09"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Geçici şifreler
+        run: |
+          printf 'RABBITMQ_USER=bilet\nBOOTSTRAP_ADMIN_EMAIL=admin@bilet.local\n' > .env
+          for ad in POSTGRES_PASSWORD RABBITMQ_PASSWORD JWT_SECRET PSP_WEBHOOK_SECRET BOOTSTRAP_ADMIN_PASSWORD; do
+            deger=$(openssl rand -hex 24)
+            echo "::add-mask::$deger"
+            echo "$ad=$deger" >> .env
+          done
+      - name: k6
+        run: |
+          kap=$(docker create "grafana/k6:$K6_SURUMU")
+          sudo docker cp "$kap:/usr/bin/k6" /usr/local/bin/k6
+          docker rm "$kap" > /dev/null
+          k6 version
+      - name: Senaryo
+        shell: bash
+        run: bash load/kos.sh "${{ inputs.boyut }}" "${{ matrix.senaryo }}" | tee sonuc.txt
+      - name: Özet
+        if: always()
+        run: grep -E ' (GEÇTİ|KALDI), ' sonuc.txt >> "$GITHUB_STEP_SUMMARY" || echo "${{ matrix.senaryo }} sonuç yazamadan bitti" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.senaryo }}-${{ inputs.boyut }}
+          path: load/logs
+          retention-days: 14
