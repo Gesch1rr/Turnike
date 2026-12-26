@@ -2,6 +2,7 @@ package com.bilet.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -9,11 +10,15 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @Tag("http")
 class InventoryHttpIT extends InventoryIntegrationTest {
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @Test
     void INV_13b_siparise_bagli_rezervasyon_birakilmaz() {
@@ -154,6 +159,10 @@ class InventoryHttpIT extends InventoryIntegrationTest {
     void CAT_08b_satis_penceresi_uctan_sinir_degerleri() {
         var event = testData.standardEvent();
         var users = testData.users(4);
+        var createdTimer = meterRegistry.get("hold.duration").tag("outcome", "created").timer();
+        var rejectedTimer = meterRegistry.get("hold.duration").tag("outcome", "rejected").timer();
+        long createdBefore = createdTimer.count();
+        long rejectedBefore = rejectedTimer.count();
 
         clock.set(event.salesOpenAt().minusMillis(1));
         assertThat(api.asUser(users.get(0).id())
@@ -176,6 +185,8 @@ class InventoryHttpIT extends InventoryIntegrationTest {
                 .isEqualTo("409 EVENT_NOT_ON_SALE");
 
         assertThat(holdCount()).isEqualTo(2);
+        assertThat(createdTimer.count() - createdBefore).isEqualTo(2L);
+        assertThat(rejectedTimer.count() - rejectedBefore).isEqualTo(2L);
     }
 
     private static void assertHoldTiming(

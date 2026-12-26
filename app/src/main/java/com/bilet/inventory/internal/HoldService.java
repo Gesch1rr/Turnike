@@ -15,6 +15,7 @@ import com.bilet.inventory.internal.InventoryDtos.HoldResponse;
 import com.bilet.inventory.internal.InventoryDtos.HoldSeatItem;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,6 +44,8 @@ class HoldService {
     private final HoldRateLimitProperties rateLimitProperties;
     private final MeterRegistry meterRegistry;
     private final Counter holdCreated;
+    private final Timer holdCreatedDuration;
+    private final Timer holdRejectedDuration;
 
     HoldService(
             CatalogApi catalogApi,
@@ -67,9 +70,19 @@ class HoldService {
         this.rateLimitProperties = rateLimitProperties;
         this.meterRegistry = meterRegistry;
         this.holdCreated = meterRegistry.counter("hold.created");
+        this.holdCreatedDuration = Timer.builder("hold.duration")
+                .tag("outcome", "created")
+                .publishPercentileHistogram()
+                .register(meterRegistry);
+        this.holdRejectedDuration = Timer.builder("hold.duration")
+                .tag("outcome", "rejected")
+                .publishPercentileHistogram()
+                .register(meterRegistry);
     }
 
     CreateHoldResult createHold(UUID userId, UUID eventId, CreateHoldRequest request) {
+        Timer.Sample sample = Timer.start(meterRegistry);
+        Timer duration = holdRejectedDuration;
         try {
             List<Long> sortedSeatIds = validateSeatIds(request);
             rateLimiter.check("hold:" + userId, rateLimitProperties.limit(), rateLimitProperties.window());
@@ -80,6 +93,7 @@ class HoldService {
                 if (result.created()) {
                     holdCreated.increment();
                 }
+                duration = holdCreatedDuration;
                 return result;
             } catch (RuntimeException ex) {
                 if (gateAcquired) {
@@ -90,6 +104,8 @@ class HoldService {
         } catch (ApiException ex) {
             meterRegistry.counter("hold.rejected", "code", ex.code().name()).increment();
             throw ex;
+        } finally {
+            sample.stop(duration);
         }
     }
 
