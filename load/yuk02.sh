@@ -4,7 +4,9 @@ export KULLANICI=${KULLANICI:-2000} KOLTUK=${KOLTUK:-5000} ACILIS_SN=${ACILIS_SN
 
 senaryo YUK-02 $((ACILIS_SN + SURE_SN + 80))
 ortam_ac "$NORMAL_SURELER" "$KULLANICI"
+metrik_baslat
 k6_kos load/yuk02.js
+metrik_ozetle
 esikleri_denetle
 degismezler_denetle "yükten sonra"
 

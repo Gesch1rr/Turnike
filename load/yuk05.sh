@@ -29,12 +29,13 @@ durum_sayisi() { awk -v kod="$2" '$1 == kod { adet++ } END { print adet + 0 }' "
 p95() { awk '{ print $2 }' "$1" | sort -g | awk '{ sure[NR] = $1 } END { print int(sure[int((NR * 95 + 99) / 100)]) }'; }
 
 kosu() {
-  local kip=$1 ad=$1-$2 secenek=() bas atlanan atlanan_son islem cevaplar
+  local kip=$1 ad=$1-$2 secenek=() bas atlanan atlanan_son islem cevaplar tekrar
   cevaplar=$GUNLUK/$ad.txt
   [ "$kip" = kapi-acik ] || secenek=(--no-thresholds)
   kipe_gec "$kip"
   atlanan=$(olcum "$PORT" gate.bypassed)
   islem=$(transaction_sayisi)
+  tekrar=$(tekrar_sonuclari)
   bas=$SECONDS
   k6_kos --summary-mode disabled --out "csv=$GUNLUK/$ad.csv" "${secenek[@]}" load/yuk01.js
   bas=$((SECONDS - bas))
@@ -47,6 +48,7 @@ kosu() {
   else
     atlanan=0
   fi
+  not_al "$ad $(tekrar_ozeti "$tekrar" "$(tekrar_sonuclari)")"
   rezervasyon_cevaplari "$GUNLUK/$ad.csv" > "$cevaplar"
 
   esit "$ad 201" "$(durum_sayisi "$cevaplar" 201)" 1
