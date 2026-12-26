@@ -21,7 +21,7 @@ if [ "$boyut" = kucuk ]; then
     yuk05) export VUS=50 HAZIRLIK_SN=10 TEKRAR=1 ;;
     yuk06) export SURE_SN=45 SABIT_HIZ=10 ETKINLIK_SN=20 KOLTUK=1000 OLCUM_ARASI_SN=10 ;;
     kaos03) export ZAMAN_YUZDESI=35 SABIT_HIZ=10 SIPARIS=20 ;;
-    kaos08) export SABIT_HIZ=10 SIPARIS=100 ;;
+    kaos08) export SABIT_HIZ=10 SIPARIS=1000 ;;
     kaos*) export ZAMAN_YUZDESI=35 SABIT_HIZ=10 ;;
   esac
 fi

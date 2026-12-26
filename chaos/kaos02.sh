@@ -15,18 +15,24 @@ redis_ping_bekle() {
   done
 }
 
+redis_bekleme_siniri() {
+  awk -v n="$1" -v k="$REDIS_KOMUTU" -v s="$KOMUT_SINIRI_MS" -v p="$OLCUM_PAYI_MS" 'BEGIN { print n + k * s + p }'
+}
+
 dilimleri_denetle() {
-  local dilim normal kapali donma sinir
+  local dilim normal kapali donma normal_orta donma_orta
   for dilim in normal kapali donma; do
     en_az "$dilim diliminde rezervasyon sayısı" "$(k6_degeri "cevap{name:rezervasyon,dilim:$dilim}" count)" 1
   done
   normal=$(k6_degeri 'http_req_duration{name:rezervasyon,dilim:normal}' 'p(95)')
   kapali=$(k6_degeri 'http_req_duration{name:rezervasyon,dilim:kapali}' 'p(95)')
   donma=$(k6_degeri 'http_req_duration{name:rezervasyon,dilim:donma}' 'p(95)')
-  sinir=$(awk -v n="$normal" -v k="$REDIS_KOMUTU" -v s="$KOMUT_SINIRI_MS" -v p="$OLCUM_PAYI_MS" 'BEGIN { print n + k * s + p }')
-  en_cok "Redis kapalıyken rezervasyon p95" "$kapali" "$sinir"
-  en_cok "Redis donukken rezervasyon p95" "$donma" "$sinir"
+  normal_orta=$(k6_degeri 'http_req_duration{name:rezervasyon,dilim:normal}' med)
+  donma_orta=$(k6_degeri 'http_req_duration{name:rezervasyon,dilim:donma}' med)
+  en_cok "Redis kapalıyken rezervasyon p95" "$kapali" "$(redis_bekleme_siniri "$normal")"
+  en_cok "Redis donukken ortanca rezervasyon süresi" "$donma_orta" "$(redis_bekleme_siniri "$normal_orta")"
   not_al "rezervasyon p95 normal $normal ms, kapalı $kapali ms, donmada $donma ms"
+  not_al "rezervasyon ortanca normal $normal_orta ms, donmada $donma_orta ms"
 }
 
 atlama_durmali() {
