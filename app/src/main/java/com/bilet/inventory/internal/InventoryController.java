@@ -3,11 +3,11 @@ package com.bilet.inventory.internal;
 import com.bilet.common.api.CurrentUser;
 import com.bilet.inventory.internal.InventoryDtos.CreateHoldRequest;
 import com.bilet.inventory.internal.InventoryDtos.HoldResponse;
-import com.bilet.inventory.internal.InventoryDtos.SeatMapResponse;
 import com.bilet.inventory.internal.InventoryDtos.SeatPlanRequest;
 import com.bilet.inventory.internal.InventoryDtos.SeatPlanResponse;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,9 +38,9 @@ class InventoryController {
         return seatPlanService.uploadPlan(eventId, request);
     }
 
-    @GetMapping("/events/{id}/seats")
-    SeatMapResponse getSeatMap(@PathVariable("id") UUID eventId) {
-        return seatMapService.getSeatMap(eventId);
+    @GetMapping(path = "/events/{id}/seats", produces = MediaType.APPLICATION_JSON_VALUE)
+    byte[] getSeatMap(@PathVariable("id") UUID eventId) {
+        return seatMapService.getSeatMapJson(eventId);
     }
 
     @PostMapping("/events/{id}/holds")

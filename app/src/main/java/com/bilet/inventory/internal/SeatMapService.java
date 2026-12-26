@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 class SeatMapService {
@@ -20,18 +21,21 @@ class SeatMapService {
     private final CatalogApi catalogApi;
     private final SeatRepository seatRepository;
     private final Clock clock;
-    private final Cache<UUID, SeatMapResponse> cache;
+    private final JsonMapper jsonMapper;
+    private final Cache<UUID, byte[]> cache;
 
     SeatMapService(
             CatalogApi catalogApi,
             SeatRepository seatRepository,
             Clock clock,
+            JsonMapper jsonMapper,
             ObjectProvider<Ticker> tickerProvider,
             SeatMapProperties properties
     ) {
         this.catalogApi = catalogApi;
         this.seatRepository = seatRepository;
         this.clock = clock;
+        this.jsonMapper = jsonMapper;
         Ticker ticker = tickerProvider.getIfAvailable(() -> () -> {
             Instant now = clock.instant();
             return now.getEpochSecond() * 1_000_000_000L + now.getNano();
@@ -43,14 +47,14 @@ class SeatMapService {
                 .build();
     }
 
-    SeatMapResponse getSeatMap(UUID eventId) {
+    byte[] getSeatMapJson(UUID eventId) {
         return cache.get(eventId, this::load);
     }
 
-    private SeatMapResponse load(UUID eventId) {
+    private byte[] load(UUID eventId) {
         if (catalogApi.get(eventId).status() == EventStatus.DRAFT) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
-        return new SeatMapResponse(seatRepository.findSeatMap(eventId, clock.instant()));
+        return jsonMapper.writeValueAsBytes(new SeatMapResponse(seatRepository.findSeatMap(eventId, clock.instant())));
     }
 }

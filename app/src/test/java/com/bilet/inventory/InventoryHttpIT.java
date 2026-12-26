@@ -132,6 +132,25 @@ class InventoryHttpIT extends InventoryIntegrationTest {
     }
 
     @Test
+    void INV_20c_harita_cevabi_alanlari_ve_dolu_koltugu_json_olarak_doner() {
+        var event = testData.createEvent("Harita", "Salon", clock.instant().plus(Duration.ofDays(30)),
+                clock.instant().minus(Duration.ofDays(1)), clock.instant().plus(Duration.ofDays(29)), 6, "PUBLISHED", 2);
+        var u1 = api.asUser(testData.u1().id());
+        assertThat(u1.post("/events/" + event.id() + "/holds", holdBody(List.of(event.seatId(2)))).status())
+                .isEqualTo(201);
+
+        var map = api.get("/events/" + event.id() + "/seats");
+
+        assertThat(map.status()).isEqualTo(200);
+        assertThat(map.header("Content-Type")).isEqualTo("application/json");
+        assertThat(map.body()).isEqualTo("""
+                {"seats":[\
+                {"id":%d,"section":"A","row":"1","number":1,"priceMinor":10000,"available":true},\
+                {"id":%d,"section":"A","row":"1","number":2,"priceMinor":10000,"available":false}]}"""
+                .formatted(event.seatId(1), event.seatId(2)));
+    }
+
+    @Test
     void CAT_08b_satis_penceresi_uctan_sinir_degerleri() {
         var event = testData.standardEvent();
         var users = testData.users(4);
