@@ -1,6 +1,7 @@
 # Turnike
 
 [![CI](https://github.com/Gesch1rr/Turnike/actions/workflows/ci.yml/badge.svg)](https://github.com/Gesch1rr/Turnike/actions/workflows/ci.yml)
+[![Uçtan uca](https://github.com/Gesch1rr/Turnike/actions/workflows/e2e.yml/badge.svg)](https://github.com/Gesch1rr/Turnike/actions/workflows/e2e.yml)
 
 Turnike, numaralı koltuklu etkinlikler için bir bilet satış backend'idir. Kullanıcı haritadan koltuk seçer, koltuk 10 dakika boyunca ona ayrılır, ödeme alınınca bilet e-postayla gönderilir ve kapıda okutulur.
 
@@ -12,7 +13,7 @@ Proje iki soruya odaklanır: Binlerce kişi aynı koltuğa bastığında koltuk 
 - **Kayıp ödeme yok.** Tahsil edilen her tutar ya ödenmiş bir siparişe ya da bir iadeye bağlanır.
 - **Arızaya dayanıklı.** PostgreSQL, Redis, RabbitMQ, ödeme servisi, e-posta sunucusu ve uygulamanın kendisi yük altındayken durdurulmuş, öldürülmüş ya da dondurulmuştur. Dokuz kaos senaryosunun tamamı veri tutarlılığı denetiminden geçmiştir.
 - **Uzun süreli yükte kararlı.** 30 dakikalık sabit yükte 22.708 sipariş ödenmiş, bellek kullanımı değişmemiştir.
-- **Testlerle korunur.** 61 birim, 255 entegrasyon ve 13 uçtan uca test vardır. Ele alınan 134 durum tek tek listelenmiştir.
+- **Testlerle korunur.** 66 birim, 266 entegrasyon ve 13 uçtan uca test vardır. Ele alınan 141 durum tek tek listelenmiştir.
 
 ## Mimari
 
@@ -79,7 +80,7 @@ Tüm modüller ayrıca `common` modülünü kullanabilir. ArchUnit testleri bu t
 
 7. **Kilit sırası her yerde aynıdır.** Sipariş, ödeme denemesi, iade, rezervasyon, koltuk ve bilet hep bu sırayla kilitlenir. Yine de deadlock ya da kilit zaman aşımı oluşursa işlem yeni bir transaction'da tekrarlanır.
 
-8. **Koltuk haritası hazır JSON olarak önbellekte tutulur.** Harita herkes için aynıdır, bu nedenle her istekte yeniden üretilmez, 1 saniye önbellekte kalır. Bu değişiklik, satış açılışında rezervasyon p95 süresini 4,0 saniyeden 1,5 saniyeye indirmiştir.
+8. **Koltuk haritası hazır JSON olarak önbellekte tutulur.** Harita herkes için aynıdır, bu nedenle her istekte yeniden üretilmez, 1 saniye önbellekte kalır. 5.000 koltuklu harita gzip ile yaklaşık 15 kat küçülür, harita değişmediyse istemci `ETag` sayesinde yalnız `304` alır. Hazır JSON'a geçmek, satış açılışında rezervasyon p95 süresini 4,0 saniyeden 1,5 saniyeye indirmiştir.
 
 9. **Hatalar ProblemDetail biçimindedir.** Yanıtlar RFC 9457 JSON'udur ve `SEAT_UNAVAILABLE` ya da `HOLD_EXPIRED` gibi sabit bir `code` alanı içerir. Tutarlar `long` tipinde kuruş olarak saklanır.
 
@@ -152,7 +153,7 @@ Tüm API adresleri `/api/v1` ile başlar.
 
 | Alan | Adresler | Erişim |
 | --- | --- | --- |
-| Kimlik | `POST /auth/register`, `POST /auth/login` | Herkese açık |
+| Kimlik | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | Herkese açık |
 | Etkinlikler | `GET /events`, `GET /events/{id}`, `GET /events/{id}/seats` | Herkese açık |
 | Rezervasyonlar | `POST /events/{id}/holds`, `GET /holds/{id}`, `DELETE /holds/{id}` | Giriş yapmış kullanıcı |
 | Siparişler | `POST /orders`, `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`, `GET /orders/{id}/tickets` | Giriş yapmış kullanıcı |
@@ -172,9 +173,9 @@ Tüm API adresleri `/api/v1` ile başlar.
 
 Testler için Java 25 gerekir. Entegrasyon testleri, Testcontainers ile açılan gerçek PostgreSQL, Redis ve RabbitMQ üzerinde çalışır.
 
-Eşzamanlılık doğrudan test edilir: aynı koltuğa gelen istekler, kesişen koltuk seçimleri, tam sipariş açılırken dolan rezervasyon süresi, ödeme onaylanırken gelen iptal ve tekrarlanan webhook'lar. Ele alınan 134 durumun tamamı [edge case listesindedir](docs/edge-cases.md). Test adlarının başındaki kimlik bu listeyi gösterir, örneğin `PAY_04a` testi `PAY-04` durumuna aittir.
+Eşzamanlılık doğrudan test edilir: aynı koltuğa gelen istekler, kesişen koltuk seçimleri, tam sipariş açılırken dolan rezervasyon süresi, ödeme onaylanırken gelen iptal ve tekrarlanan webhook'lar. Ele alınan 141 durumun tamamı [edge case listesindedir](docs/edge-cases.md). Test adlarının başındaki kimlik bu listeyi gösterir, örneğin `PAY_04a` testi `PAY-04` durumuna aittir.
 
-CI, her push ve pull request'te `./mvnw verify` komutunu çalıştırır.
+CI, her push ve pull request'te `./mvnw verify` komutunu çalıştırır. Uçtan uca testler ana dala giden her push'ta ve her gece ayrıca çalışır.
 
 ## Yük ve kaos testleri
 
@@ -240,12 +241,10 @@ Betikler `load/` ve `chaos/` klasörlerindedir. Docker, Bash, `jq`, `curl` ve k6
 ## Bilinen sınırlar
 
 - Satış açılışında rezervasyon p95 süresi 1,5 saniyedir, 500 ms hedefinin üzerindedir.
-- Koltuk haritası sıkıştırılmadan gönderilir, 5.000 koltuk için yaklaşık 424 KB'tır.
 - Redis erişilemez olduğunda istek sınırı uygulanmaz.
 - Uygulama, e-postayı gönderdikten hemen sonra kapanırsa aynı e-posta ikinci kez gönderilebilir.
-- Refresh token yoktur. Access token 60 dakika geçerlidir ve iptal edilemez.
+- Access token iptal edilemez. Çıkıştan ya da oturum iptalinden sonra en çok 15 dakika daha geçerli kalır.
 - Kısmi iade ve koltuk değişikliği desteklenmez.
-- Uçtan uca testler CI'de çalışmaz.
 
 ## Kullanılan teknolojiler
 
