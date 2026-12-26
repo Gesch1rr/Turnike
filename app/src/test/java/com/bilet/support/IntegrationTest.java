@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -139,7 +140,10 @@ public abstract class IntegrationTest {
     }
 
     protected void configureHikariTimeout(long millis) {
-        hikariDataSource().getHikariConfigMXBean().setConnectionTimeout(millis);
+        HikariDataSource pool = hikariDataSource();
+        pool.getHikariConfigMXBean().setConnectionTimeout(millis);
+        // Havuz yeni süreyi kendiliğinden en geç 30 saniyede okur.
+        ReflectionTestUtils.setField(pool.getHikariPoolMXBean(), "connectionTimeout", millis);
     }
 
     private void flushRedisQuietly() {

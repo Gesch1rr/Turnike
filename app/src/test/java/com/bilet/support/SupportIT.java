@@ -11,9 +11,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLTransientConnectionException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -82,6 +85,25 @@ class SupportIT extends IntegrationTest {
                 .isInstanceOf(AssertionError.class).hasMessageContaining("K03");
         jdbc.sql("UPDATE event_seat SET status = 'SOLD', hold_id = :h, owner_user_id = :u WHERE id = :s")
                 .param("h", paid.holdId()).param("u", paid.userId()).param("s", seatId).update();
+    }
+
+    @Test
+    void havuz_bekleme_suresi_degisince_hemen_uygulanir() throws Exception {
+        List<Connection> held = new ArrayList<>();
+        configureHikariTimeout(500L);
+        try {
+            for (int i = 0; i < hikariDataSource().getMaximumPoolSize(); i++) {
+                held.add(hikariDataSource().getConnection());
+            }
+            long start = System.nanoTime();
+            assertThatThrownBy(() -> hikariDataSource().getConnection())
+                    .isInstanceOf(SQLTransientConnectionException.class);
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1_500));
+        } finally {
+            for (Connection connection : held) {
+                connection.close();
+            }
+        }
     }
 
     @Test
