@@ -14,11 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
 @Tag("db")
-@Import(NotificationNeighborStubs.class)
 @TestPropertySource(properties = {
         "spring.rabbitmq.listener.simple.retry.initial-interval=50ms",
         "spring.rabbitmq.listener.simple.retry.multiplier=2",

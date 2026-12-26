@@ -3,7 +3,6 @@ package com.bilet.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bilet.messaging.api.QueueNames;
-import com.bilet.notification.NotificationNeighborStubs;
 import com.bilet.order.api.OrderPaid;
 import com.bilet.support.IntegrationTest;
 import java.time.Duration;
@@ -12,11 +11,9 @@ import java.util.UUID;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
 @Tag("db")
-@Import(NotificationNeighborStubs.class)
 @TestPropertySource(properties = {
         "spring.rabbitmq.listener.simple.retry.initial-interval=50ms",
         "spring.rabbitmq.listener.simple.retry.multiplier=2",

@@ -3,7 +3,6 @@ package com.bilet.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bilet.messaging.api.QueueNames;
-import com.bilet.notification.NotificationNeighborStubs;
 import com.bilet.order.api.OrderPaid;
 import com.bilet.order.api.RefundReason;
 import com.bilet.payment.api.PaymentRefunded;
@@ -18,10 +17,8 @@ import java.util.UUID;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.Import;
 
 @Tag("db")
-@Import(NotificationNeighborStubs.class)
 class MessagingConsumerDbIT extends IntegrationTest {
 
     @Test

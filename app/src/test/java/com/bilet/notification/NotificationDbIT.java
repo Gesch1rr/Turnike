@@ -17,10 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.Import;
 
 @Tag("db")
-@Import(NotificationNeighborStubs.class)
 class NotificationDbIT extends IntegrationTest {
 
     @Test

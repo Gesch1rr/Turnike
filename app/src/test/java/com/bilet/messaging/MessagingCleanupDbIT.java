@@ -2,7 +2,6 @@ package com.bilet.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bilet.notification.NotificationNeighborStubs;
 import com.bilet.support.IntegrationTest;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,10 +12,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.Import;
 
 @Tag("db")
-@Import(NotificationNeighborStubs.class)
 class MessagingCleanupDbIT extends IntegrationTest {
 
     @Test

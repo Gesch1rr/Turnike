@@ -3,7 +3,6 @@ package com.bilet.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bilet.messaging.api.QueueNames;
-import com.bilet.notification.NotificationNeighborStubs;
 import com.bilet.support.IntegrationTest;
 import com.bilet.support.RaceRunner;
 import java.time.Instant;
@@ -26,10 +25,8 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Import;
 
 @Tag("yaris")
-@Import(NotificationNeighborStubs.class)
 class MessagingRaceIT extends IntegrationTest {
 
     @Autowired

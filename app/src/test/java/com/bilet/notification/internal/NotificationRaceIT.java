@@ -2,7 +2,6 @@ package com.bilet.notification.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bilet.notification.NotificationNeighborStubs;
 import com.bilet.support.IntegrationTest;
 import com.bilet.support.RaceRunner;
 import java.time.Duration;
@@ -11,10 +10,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Import;
 
 @Tag("yaris")
-@Import(NotificationNeighborStubs.class)
 class NotificationRaceIT extends IntegrationTest {
 
     @Autowired

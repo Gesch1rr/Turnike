@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.bilet.messaging.api.Outbox;
 import com.bilet.messaging.api.ProcessedMessages;
 import com.bilet.messaging.api.QueueNames;
-import com.bilet.notification.NotificationNeighborStubs;
 import com.bilet.order.api.CloseReason;
 import com.bilet.order.api.OrderClosed;
 import com.bilet.order.api.OrderPaid;
@@ -27,12 +26,10 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Import;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Tag("db")
-@Import(NotificationNeighborStubs.class)
 class MessagingDbIT extends IntegrationTest {
 
     @Autowired
