@@ -118,7 +118,7 @@ k6_baslat() {
 k6_bekle() {
   local kod=0
   wait "$K6_SURECI" || kod=$?
-  [ "$kod" = 0 ] || [ "$kod" = 99 ] || { tail -5 "$GUNLUK/k6-hata.log" "$GUNLUK/k6.log"; return "$kod"; }
+  [ "$kod" = 0 ] || [ "$kod" = 99 ] || { tail -n 5 "$GUNLUK/k6-hata.log" "$GUNLUK/k6.log"; return "$kod"; }
 }
 
 k6_kos() { k6_baslat "$@"; k6_bekle; }
