@@ -1,222 +1,222 @@
-# Edge case kataloğu
+# Edge case catalogue
 
-Her satırın bir kimliği var ve kimlik değişmez. Satırların hepsi kodda karşılanır ve her kimlik için adı o kimlikle başlayan en az bir test yazılır (`INV_01_...`).
+Every row has an id, and the id never changes. All rows are handled in the code, and each id has at least one test whose name starts with it (`INV_01_...`).
 
-Test sütunu: birim = Spring'siz, DB = gerçek PostgreSQL, yarış = aynı anda çalışan thread'ler, HTTP = uçtan istek, E2E = bütün sistem ayakta, kaos = bir parça öldürülerek.
+Test column: unit = without Spring, DB = real PostgreSQL, race = threads running at the same time, HTTP = request to an endpoint, E2E = the whole system running, chaos = a component is killed.
 
-## GEN: herkesin uyduğu kurallar
+## GEN: rules for every module
 
-GEN-10, GEN-11 ve GEN-12'yi her modül kendi uçları ve işleri için ayrıca test eder.
+Every module also tests GEN-10, GEN-11 and GEN-12 for its own endpoints and jobs.
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| GEN-01 | JVM Türkçe locale ile açılır, `"ID".toLowerCase()` sonucu `ıd` olur | Bütün büyük/küçük harf dönüşümleri `Locale.ROOT` alır. Test takımı bir kez de `-Duser.language=tr` ile koşar | birim |
-| GEN-02 | Sunucunun saat dilimi UTC değil | Java'da `Instant`, veritabanında `timestamptz`, JSON'da `Z` ile biten ISO-8601. `LocalDateTime` kullanımı ArchUnit ile yasak | birim |
-| GEN-03 | İki instance'ın saati birkaç saniye farklı | Sonuç bozulmaz. Her geçiş koşullu UPDATE'tir ve etkilenen satır sayısı kontrol edilir | yarış |
-| GEN-04 | `Instant` nanosaniye tutar, PostgreSQL mikrosaniye | `Clock` bean'i mikrosaniyeye yuvarlar, yazılan ve okunan değer eşit çıkar | DB |
-| GEN-05 | Bağlantı havuzu dolu, 2 saniyede bağlantı alınamadı; ya da veritabanına ulaşılamıyor | 503 `BUSY` ve `Retry-After: 1`. Yığın izi dışarı çıkmaz | HTTP |
-| GEN-06 | Deadlock (40P01) ya da kilit zaman aşımı (55P03) | Transaction 20–100 ms rastgele beklemeyle en çok 3 kez tekrarlanır (toplam 4 deneme), olmazsa 503 `BUSY`. PSP çağrısı tekrarın dışında kalır | DB |
-| GEN-07 | Yabancı anahtarlı satır eklenirken üst satır başka transaction'da kilitli | Ekleme beklemez, çünkü kilitler `FOR NO KEY UPDATE` ile alınır | yarış |
-| GEN-08 | Bozuk JSON, yanlış tip, eksik alan | 400 `VALIDATION_FAILED`, hatalı alan adları döner. Gelen değer loglanmaz | HTTP |
-| GEN-09 | İstekte bilinmeyen fazladan alan var | Yok sayılır. PSP webhook'a yeni alan eklerse sistem bozulmaz | HTTP |
-| GEN-10 | Kullanıcı başkasının rezervasyonunu, siparişini ya da biletini ister | 404 `NOT_FOUND`. Kaydın var olduğu bilgisi sızmaz | HTTP |
-| GEN-11 | İki instance aynı zamanlanmış işi aynı anda çalıştırır | Her kayıt bir kez işlenir, koşullu UPDATE ya da kilitle (`SKIP LOCKED`) | yarış |
-| GEN-12 | Bir işin aldığı 50 kayıttan biri hata verir | Diğer 49 kayıt işlenir, her kayıt kendi transaction'ındadır. Hata sayacı artar | DB |
-| GEN-13 | SIGTERM istek ortasında gelir | Yeni istek alınmaz, süren istekler 20 saniyede biter | kaos |
-| GEN-14 | Uygulama `kill -9` ile ölür | Yarım transaction geri alınır. PSP'ye gitmiş ödemeleri mutabakat işi toplar | kaos |
-| GEN-15 | İzin verilmeyen bir kökten tarayıcı isteği gelir | CORS başlığı dönmez. İzinli kök ayarlanmamışsa hiçbir isteğe dönmez, ayarda `*` varsa uygulama açılmaz | HTTP |
-| GEN-16 | API şeması ayarı kapalı (varsayılan) | `/v3/api-docs` ve `/swagger-ui.html` 401 döner, şema sızmaz | HTTP |
-| GEN-17 | Ayrı kökten yönetici etkinlik günceller | Ön istek `PUT`'a izin verir | HTTP |
+| GEN-01 | The JVM starts with a Turkish locale, so `"ID".toLowerCase()` gives `ıd` | All upper and lower case conversions use `Locale.ROOT`. The test suite also runs once with `-Duser.language=tr` | unit |
+| GEN-02 | The time zone of the server is not UTC | `Instant` in Java, `timestamptz` in the database, ISO-8601 ending in `Z` in JSON. ArchUnit forbids `LocalDateTime` | unit |
+| GEN-03 | The clocks of two instances are a few seconds apart | The result stays correct. Every transition is a conditional UPDATE and the number of affected rows is checked | race |
+| GEN-04 | `Instant` stores nanoseconds, PostgreSQL stores microseconds | The `Clock` bean rounds to microseconds, so the value read equals the value written | DB |
+| GEN-05 | The connection pool is full and no connection is free within 2 seconds, or the database cannot be reached | 503 `BUSY` and `Retry-After: 1`. The stack trace is not exposed | HTTP |
+| GEN-06 | Deadlock (40P01) or lock timeout (55P03) | The transaction is repeated at most 3 times with a random wait of 20–100 ms (4 attempts in total), then 503 `BUSY`. The provider call stays outside the retry | DB |
+| GEN-07 | A row with a foreign key is inserted while the parent row is locked by another transaction | The insert does not wait, because locks are taken with `FOR NO KEY UPDATE` | race |
+| GEN-08 | Malformed JSON, wrong type or missing field | 400 `VALIDATION_FAILED` with the names of the invalid fields. The received value is not logged | HTTP |
+| GEN-09 | The request has an unknown extra field | It is ignored. The system keeps working if the provider adds a field to its webhook | HTTP |
+| GEN-10 | A user requests a hold, order or ticket of someone else | 404 `NOT_FOUND`. The response does not reveal that the record exists | HTTP |
+| GEN-11 | Two instances run the same scheduled job at the same time | Every record is processed once, through a conditional UPDATE or a lock (`SKIP LOCKED`) | race |
+| GEN-12 | One of the 50 records taken by a job fails | The other 49 are processed, because every record has its own transaction. The error counter goes up | DB |
+| GEN-13 | SIGTERM arrives in the middle of a request | No new requests are accepted, running requests finish within 20 seconds | chaos |
+| GEN-14 | The application is killed with `kill -9` | The unfinished transaction is rolled back. The reconciliation job picks up payments that had already reached the provider | chaos |
+| GEN-15 | A browser request comes from an origin that is not allowed | No CORS header is returned. If no origin is configured, no request gets one. If the setting contains `*`, the application does not start | HTTP |
+| GEN-16 | The API schema setting is off (default) | `/v3/api-docs` and `/swagger-ui.html` return 401, the schema is not exposed | HTTP |
+| GEN-17 | An administrator updates an event from another origin | The preflight request allows `PUT` | HTTP |
 
-## AUTH: kayıt ve giriş
+## AUTH: sign-up and login
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| AUTH-01 | `Ali@X.com` ile kayıtlı kullanıcı `ali@x.com` ile kaydolur | Baştaki ve sondaki boşluk atılır, `Locale.ROOT` ile küçültülür, 409 `EMAIL_TAKEN` | DB |
-| AUTH-02 | Aynı e-posta ile iki kayıt isteği aynı anda gelir | Biri 201, diğeri 409. 500 dönmez | yarış |
-| AUTH-03 | Şifre 72 bayttan uzun; `ş` iki bayt sayılır | 400. Alt sınır 8 karakter, üst sınır karakterle değil baytla ölçülür | birim |
-| AUTH-04 | Olmayan e-posta ya da yanlış şifre | İkisinde de aynı 401 `BAD_CREDENTIALS`, cevap metni de aynı | HTTP |
-| AUTH-05 | Token satın almanın ortasında biter | Rezervasyon ve sipariş kullanıcı kimliğine bağlıdır, yeniden giriş yapan kullanıcı kaldığı yerden sürdürür | E2E |
-| AUTH-06 | İmzası bozuk, süresi geçmiş, `alg: none` yazan ya da başka `iss` taşıyan token | 401 `UNAUTHENTICATED` | HTTP |
-| AUTH-07 | Kayıt isteğinde `"role": "ADMIN"` var | Alan yok sayılır, hesap USER olur | HTTP |
-| AUTH-08 | Aynı IP ve e-posta için dakikada 5'ten fazla giriş, ya da aynı IP'den dakikada 20'den fazla giriş ve kayıt | 429 `RATE_LIMITED` ve `Retry-After`. Redis kapalıysa sınır kopya başına yerel uygulanır, `ratelimit.fallback` artar | HTTP |
-| AUTH-09 | İki instance aynı anda ilk kez açılır, ikisi de ilk admin hesabını oluşturmaya çalışır | Hesap bir kez oluşur (`ON CONFLICT DO NOTHING`). Sistemde ADMIN varsa değişkenler okunmaz. E-posta USER olarak kayıtlıysa uygulama açıklayıcı hatayla durur | yarış |
-| AUTH-10 | İki sekme aynı refresh token'la aynı anda yeniler | Biri 200, diğeri 401 `INVALID_REFRESH_TOKEN`, oturumlar kapanmaz | yarış |
-| AUTH-11 | Döndürülmüş refresh token pencere (10 sn) geçtikten sonra yeniden gelir | 401, kullanıcının bütün refresh token'ları iptal edilir | HTTP |
-| AUTH-12 | Süresi dolmuş, iptal edilmiş, bilinmeyen ya da eksik refresh token | Hepsinde aynı 401 `INVALID_REFRESH_TOKEN` | HTTP |
-| AUTH-13 | Çıkış iki kez ya da çerezsiz çağrılır | 204, çıkıştan sonra aynı çerezle yenileme 401 | HTTP |
-| AUTH-14 | Temizlik işi | Yalnız süresi dolmuş satırları siler, iptal edilmiş ama süresi dolmamış satır kalır | DB |
+| AUTH-01 | A user registered as `Ali@X.com` signs up as `ali@x.com` | Leading and trailing spaces are removed, the address is lower-cased with `Locale.ROOT`, 409 `EMAIL_TAKEN` | DB |
+| AUTH-02 | Two sign-up requests with the same e-mail arrive at once | One gets 201, the other 409. No 500 | race |
+| AUTH-03 | The password is longer than 72 bytes; `ş` counts as two bytes | 400. The lower limit is 8 characters, the upper limit is measured in bytes, not characters | unit |
+| AUTH-04 | Unknown e-mail or wrong password | Both give the same 401 `BAD_CREDENTIALS` with the same response text | HTTP |
+| AUTH-05 | The token expires in the middle of a purchase | The hold and the order belong to the user id, so after logging in again the user continues where they left off | E2E |
+| AUTH-06 | The token has a broken signature, has expired, says `alg: none` or carries another `iss` | 401 `UNAUTHENTICATED` | HTTP |
+| AUTH-07 | The sign-up request contains `"role": "ADMIN"` | The field is ignored, the account is a USER | HTTP |
+| AUTH-08 | More than 5 logins per minute for the same IP and e-mail, or more than 20 logins and sign-ups per minute from the same IP | 429 `RATE_LIMITED` and `Retry-After`. If Redis is down, each instance applies the limit locally and `ratelimit.fallback` goes up | HTTP |
+| AUTH-09 | Two instances start for the first time at once and both try to create the first administrator | The account is created once (`ON CONFLICT DO NOTHING`). If an ADMIN exists, the variables are not read. If the e-mail is registered as a USER, the application stops with a clear error | race |
+| AUTH-10 | Two tabs refresh with the same refresh token at the same time | One gets 200, the other 401 `INVALID_REFRESH_TOKEN`, sessions are not closed | race |
+| AUTH-11 | A rotated refresh token comes back after the grace period (10 s) | 401, all refresh tokens of the user are revoked | HTTP |
+| AUTH-12 | The refresh token is expired, revoked, unknown or missing | The same 401 `INVALID_REFRESH_TOKEN` in every case | HTTP |
+| AUTH-13 | Logout is called twice or without a cookie | 204. After logout, refreshing with the same cookie gives 401 | HTTP |
+| AUTH-14 | Cleanup job | Deletes only expired rows; a revoked row that has not expired stays | DB |
 
-## CAT: etkinlik
+## CAT: events
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| CAT-01 | Satış açılışı kapanıştan sonra, kapanış başlangıçtan sonra ya da başlangıç geçmişte | 400 `VALIDATION_FAILED` | HTTP |
-| CAT-02 | Koltuğu olmayan etkinlik yayınlanır | 409 `EVENT_HAS_NO_SEATS`. Kontrolü inventory'nin uyguladığı `PublishGuard` yapar | DB |
-| CAT-03 | Yayınlanmış etkinliğin tarihi, fiyatı ya da koltuk planı değiştirilir | 409 `EVENT_NOT_EDITABLE`. v1'de yayından sonra yalnız iptal var | HTTP |
-| CAT-04 | İki admin aynı anda iptal eder | İkisi de 200 alır, `event.cancelled` bir kez yazılır. İptal edilmiş etkinliği yayınlamak 409 `EVENT_NOT_EDITABLE` | yarış |
-| CAT-05 | DRAFT etkinlik herkese açık uçtan istenir | 404 `NOT_FOUND`. Admin ucunda görünür | HTTP |
-| CAT-06 | Etkinlik iptali ile ödeme onayı aynı ana denk gelir | Sonuçta PAID sipariş kalmaz: onay önce biterse iptal tüketicisi iade açar, iptal önce biterse ödeme iade edilir | yarış |
-| CAT-07 | Başlamış etkinlik iptal edilir | 409 `EVENT_ALREADY_STARTED` | HTTP |
-| CAT-08 | İstek tam satış açılışında ya da tam kapanışında gelir | Aralık `[açılış, kapanış)`: açılış anı içeride, kapanış anı dışarıda. Sunucu saati geçerlidir | birim |
-| CAT-09 | Aynı saatte başlayan etkinlikler sayfa sınırına denk gelir | Sayfalama `(starts_at, id)` ile yapılır, kayıt atlanmaz ve tekrarlanmaz | DB |
-| CAT-10 | Koltuk planı yüklenirken etkinlik yayınlanır | İki işlem etkinlik satırında sıraya girer. Plan ya yayından önce yazılır ya da 409 `EVENT_NOT_EDITABLE` alır, yayından sonra koltuk eklenmez | yarış |
-| CAT-11 | Etkinlik düzenlenirken başka admin yayınlar | Düzenleme önce etkinlik satırını kilitler. Yayınlanmış etkinlik DRAFT durumuna geri dönmez, geç kalan düzenleme 409 `EVENT_NOT_EDITABLE` alır | yarış |
+| CAT-01 | Sales open after they close, close after the event starts, or the start is in the past | 400 `VALIDATION_FAILED` | HTTP |
+| CAT-02 | An event without seats is published | 409 `EVENT_HAS_NO_SEATS`. The check is made by the `PublishGuard` implemented in inventory | DB |
+| CAT-03 | The date, prices or seat plan of a published event are changed | 409 `EVENT_NOT_EDITABLE`. In v1 a published event can only be cancelled | HTTP |
+| CAT-04 | Two administrators cancel at the same time | Both get 200, `event.cancelled` is written once. Publishing a cancelled event gives 409 `EVENT_NOT_EDITABLE` | race |
+| CAT-05 | A DRAFT event is requested from the public endpoint | 404 `NOT_FOUND`. It is visible on the administrator endpoint | HTTP |
+| CAT-06 | An event is cancelled at the same moment a payment is confirmed | No PAID order remains: if the confirmation finishes first, the cancellation consumer opens a refund; if the cancellation finishes first, the payment is refunded | race |
+| CAT-07 | An event that has started is cancelled | 409 `EVENT_ALREADY_STARTED` | HTTP |
+| CAT-08 | A request arrives exactly when sales open or close | The interval is `[open, close)`: the opening moment is included, the closing moment is not. The server clock counts | unit |
+| CAT-09 | Events that start at the same time fall on a page boundary | Paging uses `(starts_at, id)`, so no record is skipped or repeated | DB |
+| CAT-10 | An event is published while its seat plan is being uploaded | The two operations queue on the event row. The plan is either written before publishing or gets 409 `EVENT_NOT_EDITABLE`; no seats are added after publishing | race |
+| CAT-11 | Another administrator publishes the event while it is being edited | The edit locks the event row first. A published event does not go back to DRAFT, and an edit that comes too late gets 409 `EVENT_NOT_EDITABLE` | race |
 
-## INV: koltuk ve rezervasyon
+## INV: seats and holds
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| INV-01 | 1.000 kullanıcı aynı koltuğa aynı anda basar | 1 istek 201, 999 istek 409. 500 yok. Kapı kapalıysa havuz kuyruğunda 2 saniyeyi aşan istek 503 BUSY alabilir | yarış |
-| INV-02 | A `[1,2,3]`, B `[3,4]` ister | Ya hep ya hiç. Kaybedenin elinde tek koltuk bile kalmaz | yarış |
-| INV-03 | A `[1,2]`, B `[2,1]` ister | Deadlock olmaz, her turda tam olarak biri alır. İkisi birden 409 almaz | yarış |
-| INV-04 | Kullanıcı düğmeye çift basar, iki istek aynı koltukları ister | İkisi de aynı `holdId` ile döner (201 ve 200). Süre uzamaz | yarış |
-| INV-05 | Canlı rezervasyonu olan kullanıcı aynı etkinlikte başka koltuk ister | 409 `ACTIVE_HOLD_EXISTS`, gövdede mevcut `holdId` | yarış |
-| INV-06 | Cevap yolda kaybolur, istemci 1 saniye sonra aynı isteği yineler | Kapı anahtarı aynı kullanıcıda olduğu için geçer, 200 ve aynı rezervasyon döner | HTTP |
-| INV-07 | 4 koltuğu onaylanmak üzere olan kullanıcı aynı anda 3 koltuk daha ister (limit 6) | Limit hiçbir sırada aşılmaz: `ACTIVE_HOLD_EXISTS` ya da `SEAT_LIMIT_EXCEEDED` | yarış |
-| INV-08 | Rezervasyon süresi dolmuş, temizlik işi henüz çalışmamış | Koltuk başka kullanıcı tarafından hemen alınabilir. Temizlik işi tam o anda çalışıyorsa istek tekrar denenir, boş koltuk için 409 dönmez | DB |
-| INV-09 | Kullanıcının kendi süresi dolmuş rezervasyonu hâlâ ACTIVE yazıyor | Yeni isteği engellemez, aynı transaction'da EXPIRED yapılır | DB |
-| INV-10 | Eski rezervasyonun bir koltuğu başkasına geçti, sonra temizlik işi eski rezervasyonu işler | Yalnız `hold_id` değeri hâlâ eskiyi gösteren koltuklar boşalır | DB |
-| INV-11 | Sürenin bittiği anda sahibi sipariş verir, başkası aynı koltuğu ister | Tek kazanan olur: ya sipariş ya yeni rezervasyon. Kaybeden 409 alır | yarış |
-| INV-12 | Siparişe bağlanmış rezervasyonun ilk 10 dakikası doldu | Koltuk düşmez. Siparişe bağlı koltuğu yalnız sipariş akışı bırakır (`hold_expires_at` NULL) | DB |
-| INV-13 | Rezervasyon iki kez bırakılır; ya da siparişe bağlıyken bırakılır | İlk iki istek 204, kapı anahtarı da silinir ve başkası koltuğu beklemeden alır. Siparişe bağlıysa 409 `HOLD_IN_CHECKOUT` | HTTP |
-| INV-14 | Boş liste, tekrarlı ID ya da 10'dan uzun liste | 400, veritabanına gidilmez. 10'u geçmeyen ama etkinlik limitini aşan liste 409 SEAT_LIMIT_EXCEEDED | HTTP |
-| INV-15 | Listede başka etkinliğin koltuğu var | 422 `SEAT_NOT_IN_EVENT`, diğer koltuklar da alınmaz | DB |
-| INV-16 | Redis kapalı | Kapı atlanır, veritabanı aynı garantiyi verir. Her Redis komutu isteği en çok 100 ms bekletir, `gate.bypassed` artar | kaos |
-| INV-17 | Uygulama kapıyı aldıktan sonra ölür | Anahtar 5 saniyede kendi düşer, koltuk kilitli kalmaz | DB |
-| INV-18 | Kapı alındı ama transaction limit yüzünden geri alındı | Anahtar silinir, bir sonraki kullanıcı beklemez | DB |
-| INV-19 | A'nın kapı süresi dolar, B kapıyı alır, sonra A'nın temizliği çalışır | A yalnız kendi değerini taşıyan anahtarı siler, B'ninki durur. İkisi de veritabanına ulaşırsa tek kazanan orada seçilir | yarış |
-| INV-20 | Koltuk haritası 1 saniye bayat, kullanıcı dolu koltuğa basar | 409 `SEAT_UNAVAILABLE`, gövdede alınamayan koltuk ID'leri. Koltuk son 5 saniyede alındıysa isteği kapı keser, cevap 409 `SEAT_CONTENDED` olur | HTTP |
-| INV-21 | Harita önbelleği boşken 1.000 istek gelir | Instance başına veritabanına 1 sorgu gider | yarış |
-| INV-22 | Rezervasyon ile ödeme arasında satış kapanır | Rezervasyon geçerli kalır, ödeme tamamlanabilir | DB |
-| INV-23 | İptal edilen etkinlikte rezervasyon denenir | 409 `EVENT_NOT_ON_SALE`. İptalle yarışıp yazılmış rezervasyon siparişe dönemez, 10 dakikada düşer | yarış |
-| INV-24 | BLOCKED koltuk istenir | 409 `SEAT_UNAVAILABLE` | DB |
-| INV-25 | Koltuk planında aynı koltuk iki kez ya da fiyatı 0 olan koltuk var | 422 `SEAT_PLAN_INVALID`, hatalı satırlar listelenir, hiçbir koltuk yazılmaz | DB |
-| INV-26 | 20.000 koltukluk plan yüklenir | Toplu eklenir, tek transaction, 10 saniyenin altında | DB |
-| INV-27 | Kullanıcı 10 saniyede 10'dan fazla rezervasyon isteği atar | 429 `RATE_LIMITED` | HTTP |
-| INV-28 | Kullanıcının cihaz saati yanlış | Cevapta `expiresAt` yanında `remainingSeconds` döner, geri sayım ona göre yapılır | HTTP |
-| INV-29 | DRAFT etkinliğe koltuk planı ikinci kez yüklenir | Yeni plan eskisinin yerine geçer, 500 dönmez | DB |
-| INV-30 | İstemci elindeki haritanın etiketiyle (`If-None-Match`) haritayı yeniden ister | Harita değişmediyse 304 ve boş gövde, değiştiyse 200 ve yeni etiket | HTTP |
-| INV-31 | Haritayı isteyen istemci gzip kabul etmiyor ya da `gzip;q=0` yazıyor | Ham JSON döner, `Content-Encoding` yazılmaz | HTTP |
-| INV-32 | Satış açılmadan rezervasyon istenir | 409 `EVENT_NOT_ON_SALE`. Kapı anahtarı yazılmaz, transaction açılmaz. Önbellek dolu olsa da açılış anında istek kabul edilir | HTTP |
-| INV-33 | Harita açıkken koltuk tutulur ya da süresi dolar | Bağlı istemci en geç 2 saniyede `seats` olayı alır | HTTP |
-| INV-34 | Akış açıkken etkinlik iptal edilir | `closed` ve bağlantı kapanır | HTTP |
-| INV-35 | Kopyada açık akış sınırı dolu | 503 `BUSY`; kopan istemci yer açar | HTTP |
-| INV-36 | Bir istemci veriyi okumuyor | Diğerleri olayları gecikmeden alır | HTTP |
+| INV-01 | 1,000 users click on the same seat at once | 1 request gets 201, 999 get 409. No 500. If the gate is off, a request that waits more than 2 seconds for a connection may get 503 `BUSY` | race |
+| INV-02 | A requests `[1,2,3]`, B requests `[3,4]` | All or nothing. The loser does not keep a single seat | race |
+| INV-03 | A requests `[1,2]`, B requests `[2,1]` | No deadlock, exactly one of them wins in every round. They never both get 409 | race |
+| INV-04 | The user double-clicks and two requests ask for the same seats | Both return the same `holdId` (201 and 200). The hold is not extended | race |
+| INV-05 | A user with a live hold requests other seats for the same event | 409 `ACTIVE_HOLD_EXISTS` with the existing `holdId` in the body | race |
+| INV-06 | The response is lost and the client repeats the request 1 second later | The request passes because the gate key belongs to the same user; 200 with the same hold | HTTP |
+| INV-07 | A user whose 4 seats are about to be confirmed requests 3 more at the same moment (limit 6) | The limit is not exceeded in any order: `ACTIVE_HOLD_EXISTS` or `SEAT_LIMIT_EXCEEDED` | race |
+| INV-08 | A hold has expired but the cleanup job has not run yet | Another user can take the seat right away. If the cleanup job is running at that moment the request is retried; a free seat does not give 409 | DB |
+| INV-09 | The user's own expired hold is still marked ACTIVE | It does not block the new request; it becomes EXPIRED in the same transaction | DB |
+| INV-10 | One seat of an old hold has gone to someone else, then the cleanup job processes the old hold | Only seats whose `hold_id` still points to the old hold are released | DB |
+| INV-11 | At the moment a hold expires its owner opens an order and someone else requests the same seat | There is one winner: either the order or the new hold. The loser gets 409 | race |
+| INV-12 | The first 10 minutes of a hold bound to an order have passed | The seat is not released. Only the order flow releases a seat bound to an order (`hold_expires_at` is NULL) | DB |
+| INV-13 | A hold is released twice, or released while bound to an order | The first two requests get 204, the gate key is deleted too, and someone else can take the seat without waiting. If it is bound to an order, 409 `HOLD_IN_CHECKOUT` | HTTP |
+| INV-14 | Empty list, repeated id or more than 10 ids | 400 without reaching the database. A list of up to 10 that exceeds the limit of the event gives 409 `SEAT_LIMIT_EXCEEDED` | HTTP |
+| INV-15 | The list contains a seat of another event | 422 `SEAT_NOT_IN_EVENT`, the other seats are not taken either | DB |
+| INV-16 | Redis is down | The gate is skipped and the database gives the same guarantee. Each Redis command delays the request by at most 100 ms, `gate.bypassed` goes up | chaos |
+| INV-17 | The application dies after taking the gate | The key expires after 5 seconds, the seat does not stay locked | DB |
+| INV-18 | The gate was taken but the transaction was rolled back because of the seat limit | The key is deleted, the next user does not wait | DB |
+| INV-19 | The gate of A expires, B takes the gate, then the cleanup of A runs | A deletes only a key that carries its own value, the key of B stays. If both reach the database, the single winner is chosen there | race |
+| INV-20 | The seat map is 1 second old and the user clicks on a taken seat | 409 `SEAT_UNAVAILABLE` with the ids of the unavailable seats. If the seat was taken within the last 5 seconds, the gate stops the request and the answer is 409 `SEAT_CONTENDED` | HTTP |
+| INV-21 | 1,000 requests arrive while the map cache is empty | One database query per instance | race |
+| INV-22 | Sales close between the hold and the payment | The hold stays valid and the payment can be completed | DB |
+| INV-23 | A hold is requested for a cancelled event | 409 `EVENT_NOT_ON_SALE`. A hold written in a race with the cancellation cannot become an order and expires after 10 minutes | race |
+| INV-24 | A BLOCKED seat is requested | 409 `SEAT_UNAVAILABLE` | DB |
+| INV-25 | The seat plan contains the same seat twice or a seat with price 0 | 422 `SEAT_PLAN_INVALID` with a list of the invalid rows, no seat is written | DB |
+| INV-26 | A plan with 20,000 seats is uploaded | Inserted in bulk, in one transaction, in under 10 seconds | DB |
+| INV-27 | A user sends more than 10 hold requests in 10 seconds | 429 `RATE_LIMITED` | HTTP |
+| INV-28 | The clock on the user's device is wrong | The response contains `remainingSeconds` next to `expiresAt`, and the countdown uses it | HTTP |
+| INV-29 | A seat plan is uploaded to a DRAFT event a second time | The new plan replaces the old one, no 500 | DB |
+| INV-30 | The client requests the map again with the tag of the map it has (`If-None-Match`) | 304 with an empty body if the map has not changed, otherwise 200 with a new tag | HTTP |
+| INV-31 | The client requesting the map does not accept gzip or sends `gzip;q=0` | Plain JSON is returned without `Content-Encoding` | HTTP |
+| INV-32 | A hold is requested before sales open | 409 `EVENT_NOT_ON_SALE`. No gate key is written and no transaction is opened. Even with a filled cache, requests are accepted from the moment sales open | HTTP |
+| INV-33 | A seat is taken or a hold expires while the map is open | A connected client gets a `seats` event within 2 seconds | HTTP |
+| INV-34 | The event is cancelled while a stream is open | `closed` is sent and the connection ends | HTTP |
+| INV-35 | The limit of open streams on the instance is reached | 503 `BUSY`; a client that disconnects frees a place | HTTP |
+| INV-36 | One client does not read its data | The others get their events without delay | HTTP |
 
-## ORD: sipariş
+## ORD: orders
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| ORD-01 | Aynı `holdId` ile 8 sipariş isteği aynı anda gelir | Tek sipariş oluşur, hepsi aynı `orderId` ile döner | yarış |
-| ORD-02 | Süresi dolmuş ya da bırakılmış rezervasyonla sipariş verilir | 409 `HOLD_EXPIRED` | DB |
-| ORD-03 | Rezervasyonun bitmesine 10 saniye kala sipariş verilir | Ödeme süresi `max(rezervasyon bitişi, şimdi + 5 dk)`. Süre yalnız bir kez uzar | birim |
-| ORD-04 | Sipariş toplamı | `order_item` fiyat ve koltuk adını kopyalar, toplam satırların toplamıdır. Toplama `Math.addExact` ile yapılır | birim |
-| ORD-05 | Aynı `holdId` ile, kapanmış sipariş varken tekrar istek gelir | Yeni sipariş açılmaz, mevcut sipariş son durumuyla döner | DB |
-| ORD-06 | Kullanıcı ödeme beklerken iptal eder, PSP'de açık deneme var | Koltuk hemen boşalır, `order.closed` ile deneme PSP'de iptal edilir. Para yine de çekilirse `LATE_PAYMENT` iadesi açılır | E2E |
-| ORD-07 | Kullanıcı iptale basarken ödeme onaylanır | İstek `expectedStatus` taşır. Durum değiştiyse 409 `ORDER_STATE_CHANGED` ve güncel durum döner; ödenmiş sipariş yanlışlıkla iade edilmez. PENDING_PAYMENT ve PAID dışında bir değer 400 alır | yarış |
-| ORD-08 | Ödenmiş sipariş, etkinliğe tam 24 saat kala iptal edilir | 409 `REFUND_WINDOW_CLOSED`. İptal için `şimdi < başlangıç - 24 saat` olmalı | birim |
-| ORD-09 | Ödenmiş sipariş iki kez iptal edilir | İkinci istek 200 ve aynı durum. Tek iade oluşur | yarış |
-| ORD-10 | İptal edilen koltuk hemen başkasına satılır | Eski bilet VOID, yeni bilet VALID | DB |
-| ORD-11 | Etkinlik iptalinde 5.000 sipariş işlenirken uygulama ölür | Mesaj yeniden gelir, işlenmiş siparişler atlanır, kalanlar tamamlanır | kaos |
-| ORD-12 | Etkinlik iptal edildiğinde sipariş ödeme bekliyor | Sipariş CANCELLED olur. Sonradan gelen tahsilat `EVENT_CANCELLED` ile iade edilir | DB |
-| ORD-13 | Onay sırasında satılacak koltuk sayısı tutmaz ya da canlı bilet kısıtı patlar | Transaction geri alınır. Ayrı transaction'da `SEAT_CONFLICT` iadesi açılır, sipariş CANCELLED olur, ERROR log ve `invariant.violation` | DB |
-| ORD-14 | Süre dolması ile onay aynı ana denk gelir | Sipariş satırı kilidi sıraya sokar. EXPIRED kazandıysa para iade edilir, PAID kazandıysa süre işi dokunmaz | yarış |
-| ORD-15 | Etkinlik iptalinde bazı biletler kapıda okutulmuş | USED biletler de VOID olur, bütün siparişler iade edilir | DB |
-| ORD-16 | Etkinlik iptalinde bir sipariş her seferinde hata verir | Diğer siparişler işlenir, hata sonda yeniden fırlatılır, mesaj tekrar gelir | DB |
+| ORD-01 | 8 order requests with the same `holdId` arrive at once | One order is created and all of them return the same `orderId` | race |
+| ORD-02 | An order is opened with an expired or released hold | 409 `HOLD_EXPIRED` | DB |
+| ORD-03 | An order is opened 10 seconds before the hold ends | The payment deadline is `max(end of hold, now + 5 min)`. It is extended only once | unit |
+| ORD-04 | Order total | `order_item` copies the price and the seat label, the total is the sum of the rows. It is added up with `Math.addExact` | unit |
+| ORD-05 | A request repeats a `holdId` whose order is already closed | No new order is opened, the existing order is returned with its latest status | DB |
+| ORD-06 | The user cancels while waiting for the payment, and the provider has an open attempt | The seat is released at once, and `order.closed` cancels the attempt at the provider. If the amount is captured anyway, a `LATE_PAYMENT` refund is opened | E2E |
+| ORD-07 | The payment is confirmed while the user presses cancel | The request carries `expectedStatus`. If the status has changed, 409 `ORDER_STATE_CHANGED` with the current status; a paid order is not refunded by mistake. Any value other than PENDING_PAYMENT and PAID gives 400 | race |
+| ORD-08 | A paid order is cancelled exactly 24 hours before the event | 409 `REFUND_WINDOW_CLOSED`. Cancelling requires `now < start - 24 hours` | unit |
+| ORD-09 | A paid order is cancelled twice | The second request gets 200 and the same status. One refund is created | race |
+| ORD-10 | A cancelled seat is sold to someone else right away | The old ticket is VOID, the new ticket is VALID | DB |
+| ORD-11 | The application dies while processing 5,000 orders of a cancelled event | The message is delivered again, processed orders are skipped, the rest are completed | chaos |
+| ORD-12 | An order is waiting for payment when the event is cancelled | The order becomes CANCELLED. A capture that arrives later is refunded with `EVENT_CANCELLED` | DB |
+| ORD-13 | During confirmation the number of seats to sell does not match, or the live ticket constraint fails | The transaction is rolled back. A separate transaction opens a `SEAT_CONFLICT` refund and the order becomes CANCELLED, with an ERROR log and `invariant.violation` | DB |
+| ORD-14 | The deadline passes at the same moment as the confirmation | The lock on the order row puts them in sequence. If EXPIRED wins, the payment is refunded; if PAID wins, the deadline job leaves the order alone | race |
+| ORD-15 | Some tickets were already scanned when the event is cancelled | USED tickets also become VOID, all orders are refunded | DB |
+| ORD-16 | One order fails every time while an event is being cancelled | The other orders are processed, the error is thrown again at the end, the message is delivered again | DB |
 
-## TIC: bilet
+## TIC: tickets
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| TIC-01 | Onay aynı ödeme için iki kez çağrılır | Sipariş satırı başına tek bilet | DB |
-| TIC-02 | Bilet kodu tahmin edilmeye çalışılır | `SecureRandom` ile 128 bit, Base32, 26 karakter. Kod loglanmaz, adres satırında taşınmaz | birim |
-| TIC-03 | Aynı bilet 20 kapıda aynı anda okutulur | 1 kapı 200, 19 kapı 409 `TICKET_ALREADY_USED` ve ilk okutma saati | yarış |
-| TIC-04 | İptal edilmiş bilet ya da başka etkinliğin bileti okutulur | 409 `TICKET_VOID` ya da `WRONG_EVENT` | HTTP |
-| TIC-05 | Bilet etkinliğe 3 saatten fazla varken okutulur | 409 `CHECKIN_NOT_OPEN` | birim |
-| TIC-06 | Bilet okutulurken kullanıcı iade ister | Pencereler kesişmez: iade 24 saat kala kapanır, giriş 3 saat kala açılır | birim |
-| TIC-07 | Ödenmemiş siparişin biletleri istenir | 200 ve boş liste | HTTP |
+| TIC-01 | The confirmation is called twice for the same payment | One ticket per order row | DB |
+| TIC-02 | Someone tries to guess a ticket code | 128 bits from `SecureRandom`, Base32, 26 characters. The code is not logged and not carried in a URL | unit |
+| TIC-03 | The same ticket is scanned at 20 doors at once | 1 door gets 200, 19 get 409 `TICKET_ALREADY_USED` with the time of the first scan | race |
+| TIC-04 | A cancelled ticket or a ticket of another event is scanned | 409 `TICKET_VOID` or `WRONG_EVENT` | HTTP |
+| TIC-05 | A ticket is scanned more than 3 hours before the event | 409 `CHECKIN_NOT_OPEN` | unit |
+| TIC-06 | The user requests a refund while the ticket is being scanned | The two periods do not overlap: refunds close 24 hours before the event, check-in opens 3 hours before it | unit |
+| TIC-07 | The tickets of an unpaid order are requested | 200 and an empty list | HTTP |
 
-## PAY: ödeme ve iade
+## PAY: payments and refunds
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| PAY-01 | Ödeme düğmesine çift basılır, `Idempotency-Key` aynı | Tek deneme, PSP'de tek kayıt, iki istek aynı attemptId ile döner. İlki sürerken gelen ikinci istek 202 görebilir | yarış |
-| PAY-02 | Açık deneme varken farklı anahtarla ikinci ödeme gelir | 409 `PAYMENT_IN_PROGRESS` | yarış |
-| PAY-03 | Aynı anahtar farklı kartla gelir; anahtar hiç yok; anahtar 8–64 karakter dışında | 422 `IDEMPOTENCY_KEY_REUSED`; 400 `IDEMPOTENCY_KEY_REQUIRED`; 400 VALIDATION_FAILED | HTTP |
-| PAY-04 | PSP parayı çeker ama cevap zaman aşımına uğrar | İstemciye 202, deneme INITIATED kalır. Webhook ya da mutabakat siparişi PAID yapar | E2E |
-| PAY-05 | PSP isteği hiç almamış | Mutabakat 30 saniye sonra referansla iptal çağırır, PSP iptal kaydı bırakır, deneme CANCELLED olur. Geç kalan istek artık para çekemez | DB |
-| PAY-06 | Uygulama deneme kaydından sonra, PSP çağrısından önce ölür | PAY-05 ile aynı yol | kaos |
-| PAY-07 | Uygulama PSP cevabını alıp yazamadan ölür | Mutabakat PSP'den okur ve onaylar | kaos |
-| PAY-08 | Webhook, HTTP cevabından önce gelir | Deneme `merchantReference` ile bulunur ve işlenir. Sonradan gelen cevap durumu değiştirmez, webhook'ta olmayan ret nedenini tamamlar | DB |
-| PAY-09 | Aynı webhook 20 kez aynı anda gelir | Bir kez işlenir, hepsi 200 | yarış |
-| PAY-10 | Aynı tahsilat farklı `eventId` ile tekrar gelir | Deneme zaten CAPTURED, sonuç IGNORED | DB |
-| PAY-11 | CAPTURED sonrasında geç kalmış PENDING ya da DECLINED gelir | Durum geri gitmez | birim |
-| PAY-12 | İmza yanlış, gövde değiştirilmiş ya da zaman damgası 5 dakikadan eski | 401 `BAD_SIGNATURE`, kayıt oluşmaz. İmza ham gövde üzerinden, sabit süreli karşılaştırmayla doğrulanır | HTTP |
-| PAY-13 | Bilinmeyen `merchantReference` | 200 ve `UNKNOWN_REFERENCE` kaydı. PSP sonsuza kadar denemesin diye hata dönülmez | HTTP |
-| PAY-14 | Kart reddedilir | Deneme DECLINED, sipariş açık kalır, kullanıcı başka kart dener. Sipariş başına en çok 5 deneme, sonra 409 `TOO_MANY_PAYMENT_ATTEMPTS` | HTTP |
-| PAY-15 | Sipariş süresi dolduktan sonra para gelir | `LATE_PAYMENT` iadesi. Koltuk geri alınmaya çalışılmaz | DB |
-| PAY-16 | İptal sayılmış ilk deneme de, ikinci deneme de para çeker | İlk işlenen siparişi öder, diğeri `DUPLICATE_PAYMENT` ile iade edilir | DB |
-| PAY-17 | Çekilen tutar siparişten farklı | Onaylanmaz, çekilen tutar kadar `AMOUNT_MISMATCH` iadesi, ERROR log. Sipariş süresi dolana kadar açık kalır | DB |
-| PAY-18 | Süre dolduğunda açık ödeme denemesi var | 30 saniye beklenir, sonra PSP'de iptal denenir. PSP "çekildi" derse sipariş PAID, "iptal" derse EXPIRED | DB |
-| PAY-19 | Süre doldu, açık deneme var ve PSP cevap vermiyor | Bitişten 2 dakika sonra sipariş EXPIRED olur, koltuk boşalır. Deneme açık kalır, mutabakat sürer. İlk 10 çağrıdan hiç cevap gelmezse kalanlar için PSP'ye sorulmaz, yüzlerce sipariş birikse de süre uzamaz | DB |
-| PAY-20 | Süre geçmiş ama sipariş hâlâ PENDING_PAYMENT iken tahsilat gelir | Kabul edilir, koltuklar hâlâ kullanıcınındır | DB |
-| PAY-21 | Süre bittikten sonra yeni ödeme denenir | 409 `ORDER_EXPIRED`. İş siparişi kapattıktan sonra 409 `ORDER_CLOSED` | HTTP |
-| PAY-22 | PSP tamamen kapalı, 50 istek zaten bekliyor | 51. istek 503 `PAYMENT_UNAVAILABLE` alır, deneme kaydı oluşmaz | HTTP |
-| PAY-23 | PSP'ye istek 3 saniye sürer | O sırada veritabanı bağlantısı tutulmaz | DB |
-| PAY-24 | İade çağrısı hata alır | 1, 5, 15 dk, 1 ve 6 saat sonra yeniden denenir. PSP kapalıyken sıradaki iadelerin hakkı harcanmaz. 6. hatada `MANUAL_REVIEW`. Admin ucu try_count değerini sıfırlayıp yeniden başlatır | birim |
-| PAY-25 | İade PSP'de gerçekleşir ama cevap kaybolur | Aynı `Idempotency-Key` ile tekrar edilir, PSP ikinci kez iade etmez | DB |
-| PAY-26 | `order.refund-requested` mesajı iki kez gelir | `UNIQUE(attempt_id)` sayesinde tek iade | DB |
-| PAY-27 | DECLINED ya da CANCELLED yazılmış denemeye sonradan CAPTURED gelir | CAPTURED kazanır. Sipariş hâlâ bekliyorsa onaylanır, değilse iade edilir | DB |
-| PAY-28 | Kart token'ı | Loga, veritabanına, hata mesajına yazılmaz. Yalnız SHA-256 özeti saklanır | birim |
-| PAY-29 | İade isteği tüketicisi ile aynı ödemenin geç webhook'u aynı anda çalışır | Deadlock olmaz: ikisi de önce sipariş satırını kilitler | yarış |
-| PAY-30 | Deneme 24 saat sonuçsuz kalır | `needs_review` işaretlenir, metrik artar, sorgulama günde bire iner | DB |
-| PAY-31 | `order.refund-requested` mesajı kaybolur ya da DLQ'ya düşer | `RefundJob`, 5 dakikadır iade kaydı olmayan REFUND_PENDING siparişe kaydı kendisi açar. Önde yüzlerce sipariş iadesini bekliyor olsa da hepsi taranır. Mesaj sonradan gelirse ikinci iade oluşmaz | DB |
-| PAY-32 | Webhook'un son tekrarı ilk gönderimden 12 dakika sonra gelir | PSP her denemeyi yeni zaman damgasıyla imzalar, istek kabul edilir | HTTP |
-| PAY-33 | Müşteri zamanında öder, uygulama cevabı alamadan 3 dakika kapalı kalır | Açılışta süre işi mutabakattan önce çalışsa da önce PSP'ye sorar. Sipariş PAID olur, koltuk kaybedilmez | DB |
+| PAY-01 | The pay button is double-clicked with the same `Idempotency-Key` | One attempt, one record at the provider, both requests return the same `attemptId`. A second request that arrives while the first is running may see 202 | race |
+| PAY-02 | A second payment with a different key arrives while an attempt is open | 409 `PAYMENT_IN_PROGRESS` | race |
+| PAY-03 | The same key comes with a different card; there is no key; the key is not 8–64 characters long | 422 `IDEMPOTENCY_KEY_REUSED`; 400 `IDEMPOTENCY_KEY_REQUIRED`; 400 `VALIDATION_FAILED` | HTTP |
+| PAY-04 | The provider captures the amount but the response times out | The client gets 202, the attempt stays INITIATED. The webhook or the reconciliation makes the order PAID | E2E |
+| PAY-05 | The provider never received the request | After 30 seconds the reconciliation cancels by reference, the provider records the cancellation, and the attempt becomes CANCELLED. A request that arrives late can no longer capture the amount | DB |
+| PAY-06 | The application dies after saving the attempt and before calling the provider | Same path as PAY-05 | chaos |
+| PAY-07 | The application gets the provider's response and dies before saving it | The reconciliation reads the result from the provider and confirms the order | chaos |
+| PAY-08 | The webhook arrives before the HTTP response | The attempt is found by `merchantReference` and processed. The response that comes later does not change the status, but fills in a decline reason that the webhook did not have | DB |
+| PAY-09 | The same webhook arrives 20 times at once | It is processed once, all get 200 | race |
+| PAY-10 | The same capture arrives again with a different `eventId` | The attempt is already CAPTURED, the outcome is IGNORED | DB |
+| PAY-11 | A late PENDING or DECLINED arrives after CAPTURED | The status does not go back | unit |
+| PAY-12 | The signature is wrong, the body was changed or the timestamp is more than 5 minutes old | 401 `BAD_SIGNATURE`, nothing is saved. The signature is verified over the raw body with a constant-time comparison | HTTP |
+| PAY-13 | Unknown `merchantReference` | 200 and an `UNKNOWN_REFERENCE` record. No error is returned, so the provider does not retry forever | HTTP |
+| PAY-14 | The card is declined | The attempt is DECLINED, the order stays open and the user tries another card. At most 5 attempts per order, then 409 `TOO_MANY_PAYMENT_ATTEMPTS` | HTTP |
+| PAY-15 | A payment arrives after the order has expired | `LATE_PAYMENT` refund. The system does not try to get the seat back | DB |
+| PAY-16 | Both the first attempt, which was considered cancelled, and the second attempt capture the amount | The first one processed pays for the order, the other is refunded with `DUPLICATE_PAYMENT` | DB |
+| PAY-17 | The captured amount differs from the order | It is not confirmed; an `AMOUNT_MISMATCH` refund for the captured amount and an ERROR log. The order stays open until its deadline | DB |
+| PAY-18 | An open payment attempt exists when the deadline passes | The job waits 30 seconds, then tries to cancel at the provider. If the provider says "captured" the order is PAID, if it says "cancelled" the order is EXPIRED | DB |
+| PAY-19 | The deadline has passed, an attempt is open and the provider does not answer | 2 minutes after the deadline the order becomes EXPIRED and the seat is released. The attempt stays open and reconciliation continues. If none of the first 10 calls is answered, the provider is not asked about the rest, so the run does not get longer even with hundreds of orders waiting | DB |
+| PAY-20 | A capture arrives after the deadline while the order is still PENDING_PAYMENT | It is accepted, because the seats still belong to the user | DB |
+| PAY-21 | A new payment is tried after the deadline | 409 `ORDER_EXPIRED`. Once the job has closed the order, 409 `ORDER_CLOSED` | HTTP |
+| PAY-22 | The provider is completely down and 50 requests are already waiting | The 51st request gets 503 `PAYMENT_UNAVAILABLE`, no attempt is saved | HTTP |
+| PAY-23 | A request to the provider takes 3 seconds | No database connection is held during that time | DB |
+| PAY-24 | The refund call fails | It is retried after 1, 5 and 15 minutes, 1 hour and 6 hours. While the provider is down, waiting refunds do not use up their tries. The 6th failure gives `MANUAL_REVIEW`. The administrator endpoint resets `try_count` and starts again | unit |
+| PAY-25 | The refund is made at the provider but the response is lost | It is repeated with the same `Idempotency-Key`, the provider does not refund twice | DB |
+| PAY-26 | The `order.refund-requested` message arrives twice | One refund, thanks to `UNIQUE(attempt_id)` | DB |
+| PAY-27 | CAPTURED arrives for an attempt already marked DECLINED or CANCELLED | CAPTURED wins. If the order is still waiting it is confirmed, otherwise the payment is refunded | DB |
+| PAY-28 | Card token | It is not written to logs, the database or error messages. Only its SHA-256 hash is stored | unit |
+| PAY-29 | The refund request consumer runs at the same time as a late webhook of the same payment | No deadlock: both lock the order row first | race |
+| PAY-30 | An attempt has no result for 24 hours | It is marked `needs_review`, the metric goes up, and it is checked only once a day | DB |
+| PAY-31 | The `order.refund-requested` message is lost or ends up in the dead-letter queue | `RefundJob` creates the record itself for a REFUND_PENDING order that has had no refund record for 5 minutes. All orders are scanned even if hundreds are waiting for their refund. If the message arrives later, no second refund is created | DB |
+| PAY-32 | The last retry of a webhook arrives 12 minutes after the first one | The provider signs every try with a new timestamp, so the request is accepted | HTTP |
+| PAY-33 | The customer pays in time, but the application is down for 3 minutes before it gets the response | After the restart the deadline job asks the provider first, even if it runs before the reconciliation. The order becomes PAID and the seat is not lost | DB |
 
-## MSG: mesajlaşma
+## MSG: messaging
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| MSG-01 | RabbitMQ kapalıyken sipariş onaylanır | Onay başarılı. Olay outbox'ta bekler, broker gelince gider | kaos |
-| MSG-02 | İş transaction'ı geri alınır | Olay hiç yayınlanmaz | DB |
-| MSG-03 | Mesaj yayınlandı, `published_at` yazılamadan uygulama öldü | 30 saniye sonra ikinci kez yayınlanır, tüketiciler zarar görmez | DB |
-| MSG-04 | Aynı mesaj iki tüketiciye aynı anda düşer | Durum değiştiren tüketicide koşullu UPDATE, e-postada `processed_message` ikinciyi eler | yarış |
-| MSG-05 | Mesajlar sırasız gelir | Tüketici güncel durumu veritabanından okur, mesajı yalnız tetik sayar | DB |
-| MSG-06 | Çözülemeyen gövde ya da bilinmeyen `type` | Tekrar denenmez, doğrudan DLQ'ya gider | DB |
-| MSG-07 | Tüketici geçici hata alır | 1, 5, 15 saniye arayla 3 tekrar, sonra DLQ. `dlq.depth` metriği | DB |
-| MSG-08 | Outbox'taki bir kayıt sürekli hata verir | Diğer kayıtlar akmaya devam eder, hatalı kayıt `next_try_at` ile ertelenir | DB |
-| MSG-09 | Yönlendirme anahtarının kuyruğu yok | Broker mesajı geri çevirir, kayıt yayınlanmış sayılmaz | DB |
-| MSG-10 | Outbox büyür | Yayınlanmış kayıtlar 7 gün, `processed_message` 14 gün sonra 1.000'lik parçalarla silinir | DB |
+| MSG-01 | An order is confirmed while RabbitMQ is down | The confirmation succeeds. The event waits in the outbox and is sent when the broker is back | chaos |
+| MSG-02 | The business transaction is rolled back | The event is never published | DB |
+| MSG-03 | The message was published but the application died before writing `published_at` | It is published again after 30 seconds, the consumers are not affected | DB |
+| MSG-04 | Two consumers get the same message at the same time | A conditional UPDATE stops the second one in consumers that change state, `processed_message` does so for e-mails | race |
+| MSG-05 | Messages arrive out of order | The consumer reads the current state from the database and treats the message only as a trigger | DB |
+| MSG-06 | Unreadable body or unknown `type` | It is not retried and goes straight to the dead-letter queue | DB |
+| MSG-07 | A consumer gets a temporary error | 3 retries after 1, 5 and 15 seconds, then the dead-letter queue. `dlq.depth` metric | DB |
+| MSG-08 | One record in the outbox keeps failing | The other records keep flowing, the failing one is postponed with `next_try_at` | DB |
+| MSG-09 | No queue exists for the routing key | The broker returns the message, the record does not count as published | DB |
+| MSG-10 | The outbox grows | Published records are deleted after 7 days and `processed_message` records after 14 days, in batches of 1,000 | DB |
 
-## NOT: e-posta
+## NOT: e-mail
 
-| ID | Durum | Beklenen davranış | Test |
+| ID | Situation | Expected behaviour | Test |
 | --- | --- | --- | --- |
-| NOT-01 | SMTP kapalı | Sipariş PAID kalır. Mesaj tekrar denenir, sonra DLQ'ya gider | kaos |
-| NOT-02 | E-posta gitti, onay yazılamadan uygulama öldü | İkinci e-posta gidebilir. Bu risk kabul edildi, e-postanın hiç gitmemesinden iyidir | DB |
-| NOT-03 | Bilet e-postası sıradayken sipariş iade edildi | Güncel durum PAID değilse bilet e-postası gönderilmez | DB |
-| NOT-04 | Etkinlik adında `<script>` ya da Türkçe karakter var | HTML kaçışı uygulanır, konu ve gövde UTF-8 gider | birim |
-| NOT-05 | SMTP sunucusu bağlantıyı açıp cevap vermez | 3 saniyede zaman aşımı olur. Veritabanı bağlantısı 10 saniye sınırına takılmaz, aynı e-posta tekrar tekrar gitmez | DB |
+| NOT-01 | SMTP is down | The order stays PAID. The message is retried and then goes to the dead-letter queue | chaos |
+| NOT-02 | The e-mail was sent but the application died before the acknowledgement was written | A second e-mail may be sent. This risk is accepted; it is better than not sending the e-mail at all | DB |
+| NOT-03 | The order was refunded while the ticket e-mail was waiting | If the current status is not PAID, the ticket e-mail is not sent | DB |
+| NOT-04 | The event name contains `<script>` or Turkish characters | HTML is escaped, the subject and the body are sent as UTF-8 | unit |
+| NOT-05 | The SMTP server accepts the connection but does not answer | It times out after 3 seconds. The database connection does not hit the 10-second limit, and the same e-mail is not sent over and over | DB |
 
-## Değişmez kurallar
+## Invariants
 
-`invariants.sql` tek sorguyla on dört kuralı kontrol eder. Sıfır satır dönmeli; dönen her satır bir ihlaldir. Her DB, yarış ve uçtan uca testten sonra çalışır, yük sürerken de çağrılabilir. `:now` parametresi testte Clock bean'inden gelir.
+`invariants.sql` checks fourteen rules with a single query. It must return no rows; every row returned is a violation. It runs after every DB, race and end-to-end test, and can also be called while the system is under load. In tests the `:now` parameter comes from the Clock bean.
 
-| Kural | Satır dönerse anlamı |
+| Rule | What a returned row means |
 | --- | --- |
-| K01 | Bir koltukta birden fazla geçerli bilet var, yani çift satış |
-| K02 | Satılmış koltuğun bileti ya da ödenmiş siparişi yok |
-| K03 | Geçerli biletin koltuğu SOLD değil ya da siparişi PAID değil |
-| K04 | PAID siparişin ödemesi eksik, tutarı farklı ya da iadesi açılmış |
-| K05 | Çekilmiş para ne bir siparişe bağlı ne de iade ediliyor |
-| K06 | HELD koltuğun canlı rezervasyonu yok |
-| K07 | Siparişin koltuk sayısı rezervasyondakiyle tutmuyor |
-| K08 | Kapanmış sipariş hâlâ koltuk tutuyor |
-| K09 | Kişi başı koltuk limiti aşılmış |
-| K10 | Sipariş toplamı satırların toplamına eşit değil |
-| K11 | Kasa tutmuyor: tahsilat, ödenmiş siparişlerle iadelerin toplamına eşit değil |
-| K12 | İade isteği kaybolmuş: REFUND_PENDING sipariş 10 dakikadır iade kaydı bekliyor |
-| K13 | Ödeme süresi 5 dakikadan uzun zaman önce bitmiş sipariş hâlâ PENDING_PAYMENT, koltukları takılı |
-| K14 | Etkinlik 5 dakikadan uzun zaman önce iptal edilmiş, siparişi hâlâ PAID |
+| K01 | A seat has more than one valid ticket, that is, it was sold twice |
+| K02 | A sold seat has no ticket or no paid order |
+| K03 | The seat of a valid ticket is not SOLD or its order is not PAID |
+| K04 | A PAID order has no payment, a payment with a different amount, or a refund |
+| K05 | A captured payment is neither tied to an order nor being refunded |
+| K06 | A HELD seat has no live hold |
+| K07 | The number of seats in an order differs from its hold |
+| K08 | A closed order still holds seats |
+| K09 | The seat limit per user is exceeded |
+| K10 | The order total does not equal the sum of its rows |
+| K11 | The books do not balance: captures do not equal the total of paid orders and refunds |
+| K12 | A refund request was lost: a REFUND_PENDING order has been waiting for a refund record for 10 minutes |
+| K13 | An order whose payment deadline passed more than 5 minutes ago is still PENDING_PAYMENT and its seats are stuck |
+| K14 | The event was cancelled more than 5 minutes ago and one of its orders is still PAID |
