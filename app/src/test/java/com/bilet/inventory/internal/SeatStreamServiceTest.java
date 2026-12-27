@@ -22,6 +22,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
@@ -76,6 +77,7 @@ class SeatStreamServiceTest {
     void INV_36_degisiklik_kaciran_istemci_snapshot_alir() throws Exception {
         UUID event = eventWithSeats(3);
         FakeEmitter slow = connect(event);
+        awaitIdle();
         slow.freeze = new CountDownLatch(1);
         when(seatMapService.getSeatMap(event)).thenReturn(map("b", 3, 1));
         publish();
@@ -95,6 +97,7 @@ class SeatStreamServiceTest {
         UUID event = eventWithSeats(1);
         FakeEmitter frozen = connect(event);
         FakeEmitter healthy = connect(event);
+        awaitIdle();
         frozen.freeze = new CountDownLatch(1);
         when(seatMapService.getSeatMap(event)).thenReturn(map("b", 1, 1));
         publish();
@@ -109,8 +112,12 @@ class SeatStreamServiceTest {
     }
 
     private void publish() {
-        Awaitility.await().atMost(Duration.ofSeconds(2)).pollInterval(Duration.ofMillis(5)).until(service::idle);
+        awaitIdle();
         service.runOnce(NOW);
+    }
+
+    private void awaitIdle() {
+        Awaitility.await().atMost(Duration.ofSeconds(2)).pollInterval(Duration.ofMillis(5)).until(service::idle);
     }
 
     private UUID eventWithSeats(int count) {
@@ -145,7 +152,8 @@ class SeatStreamServiceTest {
             try {
                 frames.add(event.build().stream().map(part -> part.getData().toString()).collect(Collectors.joining()));
                 while (freeze != null && freeze.getCount() > 0) {
-                    Thread.onSpinWait();
+                    LockSupport.parkNanos(1_000_000);
+                    Thread.interrupted();
                 }
             } finally {
                 writeLock.unlock();
