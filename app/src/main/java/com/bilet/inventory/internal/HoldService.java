@@ -85,6 +85,9 @@ class HoldService {
         Timer duration = holdRejectedDuration;
         try {
             List<Long> sortedSeatIds = validateSeatIds(request);
+            if (!catalogApi.saleWindow(eventId).isOpenAt(clock.instant())) {
+                throw new ApiException(ErrorCode.EVENT_NOT_ON_SALE);
+            }
             rateLimiter.check("hold:" + userId, rateLimitProperties.limit(), rateLimitProperties.window());
             boolean gateAcquired = seatGate.acquire(eventId, sortedSeatIds, userId);
             try {

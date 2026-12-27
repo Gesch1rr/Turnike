@@ -3,8 +3,13 @@ package com.bilet.catalog.internal;
 import com.bilet.catalog.api.CatalogApi;
 import com.bilet.catalog.api.EventStatus;
 import com.bilet.catalog.api.EventView;
+import com.bilet.catalog.api.SaleWindow;
 import com.bilet.common.api.ApiException;
 import com.bilet.common.api.ErrorCode;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -17,9 +22,15 @@ import org.springframework.transaction.annotation.Transactional;
 class CatalogApiImpl implements CatalogApi {
 
     private final JdbcClient jdbc;
+    private final Cache<UUID, SaleWindow> saleWindows;
 
-    CatalogApiImpl(JdbcClient jdbc) {
+    CatalogApiImpl(JdbcClient jdbc, Clock clock, CatalogProperties properties) {
         this.jdbc = jdbc;
+        this.saleWindows = Caffeine.newBuilder()
+                .expireAfterWrite(properties.saleWindowCacheTtl())
+                .maximumSize(10_000L)
+                .ticker(() -> Duration.between(Instant.EPOCH, clock.instant()).toNanos())
+                .build();
     }
 
     @Override
@@ -60,11 +71,16 @@ class CatalogApiImpl implements CatalogApi {
         if (row.status() == EventStatus.DRAFT) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
-        if (!isOnSale(row.status(), row.salesOpenAt(), row.salesCloseAt(), now)) {
+        if (!new SaleWindow(row.status(), row.salesOpenAt(), row.salesCloseAt()).isOpenAt(now)) {
             throw new ApiException(ErrorCode.EVENT_NOT_ON_SALE);
         }
         return new EventView(
                 row.id(), row.name(), row.venueName(), row.startsAt(), row.maxSeatsPerUser(), row.status());
+    }
+
+    @Override
+    public SaleWindow saleWindow(UUID eventId) {
+        return saleWindows.get(eventId, this::loadSaleWindow);
     }
 
     @Override
@@ -80,8 +96,16 @@ class CatalogApiImpl implements CatalogApi {
         }
     }
 
-    static boolean isOnSale(EventStatus status, Instant salesOpenAt, Instant salesCloseAt, Instant now) {
-        return status == EventStatus.PUBLISHED && !now.isBefore(salesOpenAt) && now.isBefore(salesCloseAt);
+    private SaleWindow loadSaleWindow(UUID eventId) {
+        return jdbc.sql("SELECT status, sales_open_at, sales_close_at FROM event WHERE id = :id")
+                .param("id", eventId)
+                .query((rs, rowNum) -> new SaleWindow(
+                        EventStatus.valueOf(rs.getString("status")),
+                        rs.getObject("sales_open_at", OffsetDateTime.class).toInstant(),
+                        rs.getObject("sales_close_at", OffsetDateTime.class).toInstant()))
+                .optional()
+                .filter(window -> window.status() != EventStatus.DRAFT)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     }
 
     private record SaleRow(

@@ -107,6 +107,7 @@ app:
   catalog:
     default-max-seats-per-user: 6
     max-seats-per-user-limit: 10
+    sale-window-cache-ttl: 1s
   hold:
     ttl: 10m
     max-seats-per-request: 10

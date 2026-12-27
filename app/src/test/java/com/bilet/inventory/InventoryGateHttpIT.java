@@ -2,6 +2,7 @@ package com.bilet.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.bilet.support.TestFixtures.EventFixture;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -129,6 +130,65 @@ class InventoryGateHttpIT extends InventoryGateIntegrationTest {
 
         redis.delete("rate:hold:" + u1User.id());
         assertThat(u1.post("/events/" + event.id() + "/holds", holdBody(seats)).status()).isEqualTo(200);
+    }
+
+    @Test
+    void INV_32a_satis_acilmadan_gelen_istek_redise_ve_transactiona_ulasmaz() {
+        var event = eventOpeningIn(Duration.ofMillis(1));
+        var u1 = api.asUser(testData.u1().id());
+        sqlCounter.reset();
+
+        assertThat(u1.post("/events/" + event.id() + "/holds", holdBody(List.of(event.seatId(1)))).summary())
+                .isEqualTo("409 EVENT_NOT_ON_SALE");
+
+        assertThat(sqlCounter.transactions()).isZero();
+        assertThat(redis.keys("*")).isEmpty();
+        assertThat(holdCount()).isZero();
+        assertThat(metrics.delta("hold.created")).isZero();
+        assertThat(metrics.delta("hold.rejected", "code", "EVENT_NOT_ON_SALE")).isEqualTo(1.0);
+    }
+
+    @Test
+    void INV_32b_onbellek_doluyken_acilis_aninda_istek_kabul_edilir() {
+        var event = eventOpeningIn(Duration.ofMillis(1));
+        var u1 = api.asUser(testData.u1().id());
+        var body = holdBody(List.of(event.seatId(1)));
+
+        assertThat(u1.post("/events/" + event.id() + "/holds", body).summary()).isEqualTo("409 EVENT_NOT_ON_SALE");
+        clock.advanceKeepingRedis(Duration.ofMillis(2));
+        assertThat(u1.post("/events/" + event.id() + "/holds", body).status()).isEqualTo(201);
+    }
+
+    @Test
+    void INV_32c_onbellek_doluyken_iptal_edilen_etkinlik_409_doner() {
+        var event = testData.standardEvent();
+        var admin = api.asAdmin(testData.admin("admin@test.local").id());
+        var u1 = api.asUser(testData.u1().id());
+        var u2 = api.asUser(testData.u2().id());
+
+        assertThat(u1.post("/events/" + event.id() + "/holds", holdBody(List.of(event.seatId(1)))).status())
+                .isEqualTo(201);
+        assertThat(admin.post("/admin/events/" + event.id() + "/cancel", null).status()).isEqualTo(200);
+        assertThat(u2.post("/events/" + event.id() + "/holds", holdBody(List.of(event.seatId(2)))).summary())
+                .isEqualTo("409 EVENT_NOT_ON_SALE");
+    }
+
+    @Test
+    void INV_32d_taslak_onbellege_girmez_yayinlaninca_istek_hemen_kabul_edilir() {
+        var event = testData.draftEvent(1);
+        var admin = api.asAdmin(testData.admin("admin@test.local").id());
+        var u1 = api.asUser(testData.u1().id());
+        var body = holdBody(List.of(event.seatId(1)));
+
+        assertThat(u1.post("/events/" + event.id() + "/holds", body).summary()).isEqualTo("404 NOT_FOUND");
+        assertThat(admin.post("/admin/events/" + event.id() + "/publish", null).status()).isEqualTo(200);
+        assertThat(u1.post("/events/" + event.id() + "/holds", body).status()).isEqualTo(201);
+    }
+
+    private EventFixture eventOpeningIn(Duration delay) {
+        Instant t0 = clock.instant();
+        return testData.createEvent("Acilacak Etkinlik", "Salon", t0.plus(Duration.ofDays(2)),
+                t0.plus(delay), t0.plus(Duration.ofDays(1)), 6, "PUBLISHED", 1);
     }
 
     private static boolean seatAvailable(JsonNode root, long seatId) {
