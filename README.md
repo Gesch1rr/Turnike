@@ -15,7 +15,7 @@ Flows, API errors, events, jobs and settings are described in the [backend docum
 - **No lost payments.** Every captured amount ends up in either a paid order or a refund.
 - **Survives failures.** PostgreSQL, Redis, RabbitMQ, the payment provider, the mail server and the application itself were stopped, killed or frozen under load. All nine chaos scenarios passed the data consistency checks.
 - **Stable under sustained load.** In 30 minutes of steady load 22,708 orders were paid and memory usage did not change.
-- **Guarded by tests.** There are 72 unit, 280 integration and 13 end-to-end tests. The 148 cases handled are listed one by one.
+- **Guarded by tests.** There are 72 unit, 282 integration and 13 end-to-end tests. The 149 cases handled are listed one by one.
 
 ## Architecture
 
@@ -184,7 +184,7 @@ All API addresses start with `/api/v1`. The OpenAPI schema is in [docs/openapi.j
 
 The tests need Java 25. Integration tests run against real PostgreSQL, Redis and RabbitMQ started by Testcontainers.
 
-Concurrency is tested directly: requests for the same seat, overlapping seat selections, a hold expiring just as an order is opened, a cancellation arriving while a payment is being confirmed, and repeated webhooks. All 148 cases handled are in the [edge case list](docs/edge-cases.md) (in Turkish). The id at the start of a test name points to this list; for example, the test `PAY_04a` belongs to the case `PAY-04`.
+Concurrency is tested directly: requests for the same seat, overlapping seat selections, a hold expiring just as an order is opened, a cancellation arriving while a payment is being confirmed, and repeated webhooks. All 149 cases handled are in the [edge case list](docs/edge-cases.md) (in Turkish). The id at the start of a test name points to this list; for example, the test `PAY_04a` belongs to the case `PAY-04`.
 
 CI runs `./mvnw verify` on every push and pull request. The end-to-end tests also run on every push to the main branch and every night.
 

@@ -359,8 +359,6 @@ The settings that are changed most often:
 
 The rate limits use the address of the direct connection. Behind a reverse proxy all users share the address of the proxy unless forwarded headers are configured.
 
-CORS allows the methods `GET`, `POST` and `DELETE`, so `PUT /admin/events/{id}` cannot be called from another origin.
-
 ## Health and metrics
 
 | Address | Access | Content |
