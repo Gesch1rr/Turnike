@@ -84,7 +84,7 @@ Every module may also use `common`. ArchUnit tests enforce this table: a forbidd
 
 8. **The lock order is the same everywhere.** Order, payment attempt, refund, hold, seat and ticket are always locked in this order. If a deadlock or lock timeout happens anyway, the operation is repeated in a new transaction.
 
-9. **The seat map is cached as ready-made JSON.** The map is the same for everyone, so it is not rebuilt on every request; it stays in the cache for 1 second. Gzip makes a 5,000-seat map about 15 times smaller, and if the map has not changed the client only gets a `304` thanks to the `ETag`. Switching to ready-made JSON cut the hold p95 at the opening of sales from 4.0 seconds to 1.5 seconds.
+9. **The seat map is cached as ready-made JSON.** The map is the same for everyone, so it is not rebuilt on every request; it stays in the cache for 1 second. Gzip makes a 5,000-seat map about 15 times smaller, and if the map has not changed the client only gets a `304` thanks to the `ETag`. Switching to ready-made JSON cut the hold p95 at the opening of sales from 4.0 seconds to 1.5 seconds. With gzip and the `ETag`, 2,000 users refreshing the map every second received 0.6 GB instead of 52.6 GB.
 
 10. **Seat changes are pushed to clients right away.** Open maps are updated with Server-Sent Events. Once a second each application instance takes the map of every watched event from the cache, compares it with the previous one and sends only the difference. More viewers do not mean more database queries. A slow client does not hold up the others; after missing a round it is told to read the map again.
 
@@ -190,14 +190,15 @@ CI runs `./mvnw verify` on every push and pull request. The end-to-end tests als
 
 ## Load and chaos tests
 
-The measurements were taken on 26 December 2026 on cloud servers with 16 cores and 64 GB of memory. The two application instances, the database and k6, which generates the load, ran on the same machine.
+The measurements were taken on 26 and 27 December 2026 on cloud servers with 16 cores and 64 GB of memory. The two application instances, the database and k6, which generates the load, ran on the same machine.
 
 ### Load tests
 
 | Scenario | Load | Result |
 | --- | --- | --- |
 | Seat race (`yuk05`) | 1,000 users at once for a single seat | 1 hold, 999 `409`s, 0 server errors |
-| Opening of sales (`yuk02`) | 5,000 seats, 2,000 users at once | Median hold time 67 ms, p95 1,525 ms |
+| Opening of sales (`yuk02`) | 5,000 seats, 2,000 users at once | Median hold time 98 ms, p95 1,166 ms |
+| Opening of sales with map traffic (`yuk02b`) | The same, and every user also requests the seat map once a second | Median hold time 159 ms, p95 1,202 ms, seat map p95 122 ms |
 | Seat map (`yuk04`) | 2 minutes, 300 reads per second | p95 7.5 ms, 235 database queries for 36,001 reads |
 | Purchase (`yuk03`) | 6 minutes, load rising to 40 users per second | 7,708 paid orders, payment p95 1,005 ms |
 | Steady load (`yuk06`) | 30 minutes, 15 users per second | 22,708 paid orders, memory from 186 MB to 187 MB |
@@ -212,7 +213,22 @@ The measured effect of two design decisions:
 | Storing the seat map as ready-made JSON | Median hold time at the opening of sales | 552 ms | 67 ms |
 | Redis front gate | Database transactions in the seat race | 3,802 | 2,709 |
 
-The values for the opening of sales are the median of three runs. In the new version the p95 varied between 807 ms and 2,774 ms from run to run. The transaction counts are the average of three runs. The front gate reduces the load on the database; it does not shorten response times. The results of the other tests come from a single run.
+The values for the opening of sales are the median of three runs. After the switch to ready-made JSON the p95 varied between 807 ms and 2,774 ms from run to run. The transaction counts are the average of three runs. The front gate reduces the load on the database; it does not shorten response times.
+
+On 27 December the opening of sales was measured again, before and after the gzip and `ETag` support of the seat map and the early sale check. The two changes were not measured separately. Each value is the median of three runs:
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| Hold p95 (`yuk02`) | 909 ms | 1,166 ms |
+| Hold p95 with map traffic (`yuk02b`) | 1,948 ms | 1,202 ms |
+| Median hold time with map traffic (`yuk02b`) | 516 ms | 159 ms |
+| Seat map p95 (`yuk02b`) | 418 ms | 122 ms |
+| Full seat map downloads (`yuk02b`) | 123,550 | 17,954 |
+| Data received by the clients (`yuk02b`) | 52.6 GB | 0.6 GB |
+
+With map traffic the new version had the lower hold p95 in all three runs: 1,098-1,453 ms against 1,546-2,161 ms. In `yuk02` the ranges overlap (701-1,766 ms before, 832-1,251 ms after), so no difference is proven there. Retrying after a lock timeout was kept, because 9 of the 57 operations retried in the new version succeeded. The raw k6 summaries are in `load/sonuclar/2026-12-27/`, where `eski` is the version before and `yeni` the version after.
+
+The results of the other tests come from a single run.
 
 ### Chaos tests
 
@@ -238,8 +254,8 @@ At the end of every scenario 14 SQL rules check the data: they look for seats so
 - In the seat race all requests go to a single instance; in the other tests the load is spread over the two instances.
 - The first run of the steady load test failed because of a bug in the test script. The result in the table is from the run after the fix.
 - The rate limit is off in all scenarios except `kaos02`.
-- The early sale check, live seat updates and the local rate limit used while Redis is down were added after the measurements; their effect on the numbers in the tables has not been measured.
-- All tests except the opening of sales were run with the version before the seat map was switched to ready-made JSON.
+- The opening of sales (`yuk02` and `yuk02b`) was measured with the current version. The other tests were run with the version before the seat map was switched to ready-made JSON.
+- Live seat updates and the local rate limit used while Redis is down were added later; their effect on the numbers in the tables has not been measured.
 
 ### Running them
 
@@ -252,7 +268,7 @@ The scripts are in the `load/` and `chaos/` folders. They need Docker, Bash, `jq
 
 ## Known limits
 
-- The hold p95 at the opening of sales is 1.5 seconds, above the 500 ms target.
+- The hold p95 at the opening of sales is 1.2 seconds, above the 500 ms target. The limit appears to be the CPU of the application: in the busiest 5 seconds it uses 8-12 of the 16 cores, the database less than 1. k6 runs on the same machine and takes up to about 6 cores itself.
 - An access token cannot be revoked. After a logout or a session revocation it stays valid for up to 15 more minutes.
 - While Redis is unreachable each instance counts the rate limit separately, so the total limit loosens by the number of instances.
 - E-mails are delivered at least once. If the application dies right after sending, the same e-mail may be sent a second time. A repeated e-mail was deliberately preferred over a lost ticket.
