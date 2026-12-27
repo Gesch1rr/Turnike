@@ -163,6 +163,14 @@ class CommonHttpIT extends IntegrationTest {
         assertThat(response.body()).doesNotContain("kampanya");
     }
 
+    @Test
+    void GEN_15b_izinli_kok_yoksa_cors_basligi_yazilmaz() {
+        var response = api.withHeader("Origin", "http://localhost:5173").get("/events");
+
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.headers().keySet()).noneMatch(name -> name.startsWith("access-control-"));
+    }
+
     private void assertValidationFailed(ApiClient.ApiResponse response) {
         assertThat(response.status()).isEqualTo(400);
         assertThat(response.code()).isEqualTo("VALIDATION_FAILED");

@@ -5,6 +5,7 @@ import com.bilet.common.api.Role;
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -27,10 +28,14 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
+
+    private static final String WEBHOOK_PATH = "/api/v1/psp/webhooks";
 
     @Bean
     JwtDecoder jwtDecoder(JwtProperties properties, Clock clock) {
@@ -50,14 +55,17 @@ class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder, JsonMapper jsonMapper)
-            throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http, JwtDecoder jwtDecoder, JsonMapper jsonMapper, CorsProperties cors) throws Exception {
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, authException) ->
                 ProblemResponses.writeError(request, response, jsonMapper, ErrorCode.UNAUTHENTICATED);
         AccessDeniedHandler accessDeniedHandler = (request, response, accessDeniedException) ->
                 ProblemResponses.writeError(request, response, jsonMapper, ErrorCode.FORBIDDEN);
 
         JwtAuthenticationConverter converter = jwtAuthenticationConverter();
+        if (!cors.allowedOrigins().isEmpty()) {
+            http.cors(c -> c.configurationSource(corsSource(cors)));
+        }
 
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -66,7 +74,7 @@ class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/events/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/psp/webhooks").permitAll()
+                        .requestMatchers(HttpMethod.POST, WEBHOOK_PATH).permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/api/v1/admin/**", "/actuator/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
@@ -78,6 +86,18 @@ class SecurityConfiguration {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .build();
+    }
+
+    static CorsConfigurationSource corsSource(CorsProperties properties) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(properties.allowedOrigins());
+        cors.setAllowedMethods(List.of("GET", "POST", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "If-None-Match"));
+        cors.setExposedHeaders(List.of("ETag", "Retry-After"));
+        cors.setAllowCredentials(true);
+        cors.setMaxAge(Duration.ofHours(1));
+        return request -> request.getRequestURI().startsWith("/api/")
+                && !request.getRequestURI().equals(WEBHOOK_PATH) ? cors : null;
     }
 
     static JwtAuthenticationConverter jwtAuthenticationConverter() {

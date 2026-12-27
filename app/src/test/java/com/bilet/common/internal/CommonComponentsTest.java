@@ -161,6 +161,13 @@ class CommonComponentsTest {
                 .isEqualTo(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS);
     }
 
+    @Test
+    void GEN_15c_yildizli_izinli_kok_acilista_reddedilir() {
+        assertThatThrownBy(() -> new CorsProperties(List.of("https://*.example.com")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("app.cors.allowed-origins");
+    }
+
     private static String sign(String secret, String issuer, String sub, String role, Instant iat, Instant exp)
             throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()

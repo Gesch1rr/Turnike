@@ -24,6 +24,7 @@ GEN-10, GEN-11 ve GEN-12'yi her modül kendi uçları ve işleri için ayrıca t
 | GEN-12 | Bir işin aldığı 50 kayıttan biri hata verir | Diğer 49 kayıt işlenir, her kayıt kendi transaction'ındadır. Hata sayacı artar | DB |
 | GEN-13 | SIGTERM istek ortasında gelir | Yeni istek alınmaz, süren istekler 20 saniyede biter | kaos |
 | GEN-14 | Uygulama `kill -9` ile ölür | Yarım transaction geri alınır. PSP'ye gitmiş ödemeleri mutabakat işi toplar | kaos |
+| GEN-15 | İzin verilmeyen bir kökten tarayıcı isteği gelir | CORS başlığı dönmez. İzinli kök ayarlanmamışsa hiçbir isteğe dönmez, ayarda `*` varsa uygulama açılmaz | HTTP |
 
 ## AUTH: kayıt ve giriş
 

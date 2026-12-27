@@ -160,6 +160,8 @@ app:
     cleanup-batch-size: 1000
   mail:
     from: noreply@bilet.local
+  cors:
+    allowed-origins: []
   rate-limit:
     enabled: true
     hold:
