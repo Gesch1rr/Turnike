@@ -7,6 +7,8 @@ Turnike is a ticketing backend for events with numbered seats. A user picks seat
 
 The project focuses on two questions: How is a seat sold only once when thousands of people click on it at the same time? How is no money lost when the payment provider does not answer or the server dies in the middle of an operation? It is a portfolio project, built as a modular monolith with Spring Boot.
 
+Flows, API errors, events, jobs and settings are described in the [backend documentation](docs/backend.md).
+
 ## Highlights
 
 - **No double selling.** When 1,000 users request the same seat at once, 1 user gets the seat and 999 users get a `409`.
