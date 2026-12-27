@@ -1,0 +1,1933 @@
+{
+  "components" : {
+    "schemas" : {
+      "AdminEventPageResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AdminEventSummary"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items", "nextCursor" ],
+        "type" : "object"
+      },
+      "AdminEventSummary" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesCloseAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "salesOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "startsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "venueName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "salesCloseAt", "salesOpenAt", "startsAt", "status", "venueName" ],
+        "type" : "object"
+      },
+      "AdminRefundItem" : {
+        "properties" : {
+          "amountMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastError" : {
+            "type" : [ "string", "null" ]
+          },
+          "orderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "refundId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "tryCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "amountMinor", "lastError", "orderId", "reason", "refundId", "status", "tryCount" ],
+        "type" : "object"
+      },
+      "AdminRefundListResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AdminRefundItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "items" ],
+        "type" : "object"
+      },
+      "CancelOrderRequest" : {
+        "properties" : {
+          "expectedStatus" : {
+            "enum" : [ "PENDING_PAYMENT", "PAID", "EXPIRED", "CANCELLED", "REFUND_PENDING", "REFUNDED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "expectedStatus" ],
+        "type" : "object"
+      },
+      "CancelOrderResponse" : {
+        "properties" : {
+          "orderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDING_PAYMENT", "PAID", "EXPIRED", "CANCELLED", "REFUND_PENDING", "REFUNDED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "orderId", "status" ],
+        "type" : "object"
+      },
+      "CheckInRequest" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "eventId" ],
+        "type" : "object"
+      },
+      "CheckInResponse" : {
+        "properties" : {
+          "seatLabel" : {
+            "type" : "string"
+          },
+          "usedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "seatLabel", "usedAt" ],
+        "type" : "object"
+      },
+      "CreateHoldRequest" : {
+        "properties" : {
+          "seatIds" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "seatIds" ],
+        "type" : "object"
+      },
+      "CreateOrderRequest" : {
+        "properties" : {
+          "holdId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "holdId" ],
+        "type" : "object"
+      },
+      "EventDetailResponse" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "maxSeatsPerUser" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesCloseAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "salesOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "startsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED" ],
+            "type" : "string"
+          },
+          "venueName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "maxSeatsPerUser", "name", "salesCloseAt", "salesOpenAt", "startsAt", "status", "venueName" ],
+        "type" : "object"
+      },
+      "EventMutationResponse" : {
+        "properties" : {
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "DRAFT", "PUBLISHED", "CANCELLED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "eventId", "status" ],
+        "type" : "object"
+      },
+      "EventRequest" : {
+        "properties" : {
+          "maxSeatsPerUser" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesCloseAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "salesOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "startsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "venueName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "salesCloseAt", "salesOpenAt", "startsAt", "venueName" ],
+        "type" : "object"
+      },
+      "HoldResponse" : {
+        "properties" : {
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "holdId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "remainingSeconds" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "seats" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HoldSeatItem"
+            },
+            "type" : "array"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "CHECKED_OUT", "CONSUMED", "RELEASED", "EXPIRED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "eventId", "expiresAt", "holdId", "remainingSeconds", "seats", "status" ],
+        "type" : "object"
+      },
+      "HoldSeatItem" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "priceMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "id", "label", "priceMinor" ],
+        "type" : "object"
+      },
+      "InvalidField" : {
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "field", "message" ],
+        "type" : "object"
+      },
+      "LoginRequest" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "password" ],
+        "type" : "object"
+      },
+      "LoginResponse" : {
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "accessToken", "expiresAt" ],
+        "type" : "object"
+      },
+      "OrderItemResponse" : {
+        "properties" : {
+          "priceMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "seatLabel" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "priceMinor", "seatLabel" ],
+        "type" : "object"
+      },
+      "OrderPageResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OrderSummaryResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items", "nextCursor" ],
+        "type" : "object"
+      },
+      "OrderResponse" : {
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OrderItemResponse"
+            },
+            "type" : "array"
+          },
+          "orderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "paymentDeadline" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "remainingSeconds" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "PENDING_PAYMENT", "PAID", "EXPIRED", "CANCELLED", "REFUND_PENDING", "REFUNDED" ],
+            "type" : "string"
+          },
+          "totalMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "currency", "eventId", "items", "orderId", "paymentDeadline", "remainingSeconds", "status", "totalMinor" ],
+        "type" : "object"
+      },
+      "OrderSummaryResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "eventId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "orderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDING_PAYMENT", "PAID", "EXPIRED", "CANCELLED", "REFUND_PENDING", "REFUNDED" ],
+            "type" : "string"
+          },
+          "totalMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "createdAt", "eventId", "orderId", "status", "totalMinor" ],
+        "type" : "object"
+      },
+      "OrderTicketsResponse" : {
+        "properties" : {
+          "tickets" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TicketView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "tickets" ],
+        "type" : "object"
+      },
+      "PaymentAttemptItem" : {
+        "properties" : {
+          "attemptId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "declineCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "attemptId", "createdAt", "declineCode", "status" ],
+        "type" : "object"
+      },
+      "PaymentListResponse" : {
+        "properties" : {
+          "attempts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PaymentAttemptItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "attempts" ],
+        "type" : "object"
+      },
+      "ProblemDetail" : {
+        "properties" : {
+          "code" : {
+            "enum" : [ "VALIDATION_FAILED", "IDEMPOTENCY_KEY_REQUIRED", "UNAUTHENTICATED", "BAD_CREDENTIALS", "INVALID_REFRESH_TOKEN", "BAD_SIGNATURE", "FORBIDDEN", "NOT_FOUND", "EMAIL_TAKEN", "EVENT_NOT_ON_SALE", "EVENT_NOT_EDITABLE", "EVENT_HAS_NO_SEATS", "EVENT_ALREADY_STARTED", "SEAT_CONTENDED", "SEAT_UNAVAILABLE", "SEAT_LIMIT_EXCEEDED", "ACTIVE_HOLD_EXISTS", "HOLD_IN_CHECKOUT", "HOLD_EXPIRED", "ORDER_STATE_CHANGED", "ORDER_ALREADY_PAID", "ORDER_CLOSED", "ORDER_EXPIRED", "REFUND_WINDOW_CLOSED", "PAYMENT_IN_PROGRESS", "TOO_MANY_PAYMENT_ATTEMPTS", "REFUND_NOT_RETRYABLE", "TICKET_ALREADY_USED", "TICKET_VOID", "WRONG_EVENT", "CHECKIN_NOT_OPEN", "SEAT_NOT_IN_EVENT", "SEAT_PLAN_INVALID", "IDEMPOTENCY_KEY_REUSED", "RATE_LIMITED", "BUSY", "PAYMENT_UNAVAILABLE" ],
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InvalidField"
+            },
+            "type" : "array"
+          },
+          "instance" : {
+            "format" : "uri",
+            "type" : "string"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "format" : "uri",
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "status", "title" ],
+        "type" : "object"
+      },
+      "PublicEventPageResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicEventSummary"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items", "nextCursor" ],
+        "type" : "object"
+      },
+      "PublicEventSummary" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "salesCloseAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "salesOpenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "startsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "venueName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "salesCloseAt", "salesOpenAt", "startsAt", "venueName" ],
+        "type" : "object"
+      },
+      "RegisterRequest" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "password" ],
+        "type" : "object"
+      },
+      "RegisterResponse" : {
+        "properties" : {
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "userId" ],
+        "type" : "object"
+      },
+      "RetryRefundResponse" : {
+        "properties" : {
+          "refundId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "refundId", "status" ],
+        "type" : "object"
+      },
+      "SeatItem" : {
+        "properties" : {
+          "blocked" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "priceMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "row" : {
+            "type" : "string"
+          },
+          "section" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "number", "priceMinor", "row", "section" ],
+        "type" : "object"
+      },
+      "SeatMapItem" : {
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "number" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "priceMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "row" : {
+            "type" : "string"
+          },
+          "section" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "available", "id", "number", "priceMinor", "row", "section" ],
+        "type" : "object"
+      },
+      "SeatMapResponse" : {
+        "properties" : {
+          "seats" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SeatMapItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "seats" ],
+        "type" : "object"
+      },
+      "SeatPlanRequest" : {
+        "properties" : {
+          "seats" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SeatItem"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "seats" ],
+        "type" : "object"
+      },
+      "SeatPlanResponse" : {
+        "properties" : {
+          "seatCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "seatCount" ],
+        "type" : "object"
+      },
+      "StartPaymentRequest" : {
+        "properties" : {
+          "cardToken" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "cardToken" ],
+        "type" : "object"
+      },
+      "StartPaymentResponse" : {
+        "properties" : {
+          "attemptId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "declineCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "orderStatus" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "attemptId", "declineCode", "orderStatus", "status" ],
+        "type" : "object"
+      },
+      "TicketView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "seatLabel" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "VALID", "USED", "VOID" ],
+            "type" : "string"
+          },
+          "usedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "code", "seatLabel", "status", "usedAt" ],
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "jwt" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "title" : "Turnike",
+    "version" : "v1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/v1/admin/events" : {
+      "get" : {
+        "operationId" : "list",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminEventPageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-event-controller" ]
+      },
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventMutationResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-event-controller" ]
+      }
+    },
+    "/api/v1/admin/events/{id}" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-event-controller" ]
+      },
+      "put" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventMutationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-event-controller" ]
+      }
+    },
+    "/api/v1/admin/events/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventMutationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-event-controller" ]
+      }
+    },
+    "/api/v1/admin/events/{id}/publish" : {
+      "post" : {
+        "operationId" : "publish",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventMutationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-event-controller" ]
+      }
+    },
+    "/api/v1/admin/events/{id}/seats" : {
+      "post" : {
+        "operationId" : "uploadSeatPlan",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SeatPlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeatPlanResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "inventory-controller" ]
+      }
+    },
+    "/api/v1/admin/refunds" : {
+      "get" : {
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "REQUESTED", "SUCCEEDED", "MANUAL_REVIEW" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRefundListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-refund-controller" ]
+      }
+    },
+    "/api/v1/admin/refunds/{refundId}/retry" : {
+      "post" : {
+        "operationId" : "retry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "refundId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RetryRefundResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "admin-refund-controller" ]
+      }
+    },
+    "/api/v1/admin/tickets/check-in" : {
+      "post" : {
+        "operationId" : "checkIn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CheckInRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CheckInResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "ticket-controller" ]
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "turnike_rt",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "operationId" : "refresh",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "turnike_rt",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegisterResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/events" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicEventPageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "public-event-controller" ]
+      }
+    },
+    "/api/v1/events/{id}" : {
+      "get" : {
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "public-event-controller" ]
+      }
+    },
+    "/api/v1/events/{id}/holds" : {
+      "post" : {
+        "operationId" : "createHold",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateHoldRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HoldResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HoldResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "inventory-controller" ]
+      }
+    },
+    "/api/v1/events/{id}/seats" : {
+      "get" : {
+        "operationId" : "getSeatMap",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Accept-Encoding",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-None-Match",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeatMapResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "304" : {
+            "description" : "Not Modified"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "inventory-controller" ]
+      }
+    },
+    "/api/v1/holds/{id}" : {
+      "delete" : {
+        "operationId" : "releaseHold",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "inventory-controller" ]
+      },
+      "get" : {
+        "operationId" : "getHold",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HoldResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "inventory-controller" ]
+      }
+    },
+    "/api/v1/orders" : {
+      "get" : {
+        "operationId" : "listOrders",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderPageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "order-controller" ]
+      },
+      "post" : {
+        "operationId" : "createOrder",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/v1/orders/{id}" : {
+      "get" : {
+        "operationId" : "getOrder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/v1/orders/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancelOrder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CancelOrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/v1/orders/{id}/tickets" : {
+      "get" : {
+        "operationId" : "getOrderTickets",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderTicketsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/v1/orders/{orderId}/payments" : {
+      "get" : {
+        "operationId" : "listPayments",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "payment-controller" ]
+      },
+      "post" : {
+        "operationId" : "startPayment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartPaymentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StartPaymentResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StartPaymentResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "security" : [ {
+          "jwt" : [ ]
+        } ],
+        "tags" : [ "payment-controller" ]
+      }
+    },
+    "/api/v1/psp/webhooks" : {
+      "post" : {
+        "operationId" : "receive",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Psp-Signature",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Hata"
+          }
+        },
+        "tags" : [ "webhook-controller" ]
+      }
+    }
+  }
+}
