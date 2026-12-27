@@ -131,15 +131,16 @@ public final class ScriptedPsp implements AutoCloseable {
     private ScriptedPsp setDefault(PspBehavior b) { defaultPayment.set(b); return this; }
 
     private void route(HttpExchange ex) throws IOException {
+        CountDownLatch hang = hangLatch.get();
         inFlight.incrementAndGet();
         try {
             String path = ex.getRequestURI().getPath();
             String method = ex.getRequestMethod();
-            if ("POST".equals(method) && "/psp/v1/payments".equals(path)) handlePayment(ex);
+            if ("POST".equals(method) && "/psp/v1/payments".equals(path)) handlePayment(ex, hang);
             else if ("GET".equals(method) && path.startsWith("/psp/v1/payments/by-reference/"))
-                handleGetByRef(ex, path.substring("/psp/v1/payments/by-reference/".length()));
+                handleGetByRef(ex, hang, path.substring("/psp/v1/payments/by-reference/".length()));
             else if ("POST".equals(method) && path.startsWith("/psp/v1/payments/by-reference/") && path.endsWith("/cancel"))
-                handleCancel(ex, path.substring("/psp/v1/payments/by-reference/".length(), path.length() - "/cancel".length()));
+                handleCancel(ex, hang, path.substring("/psp/v1/payments/by-reference/".length(), path.length() - "/cancel".length()));
             else if ("POST".equals(method) && "/psp/v1/refunds".equals(path)) handleRefund(ex);
             else if ("GET".equals(method) && "/psp/v1/test/balance".equals(path))
                 writeJson(ex, 200, Map.of("capturedMinor", capturedTotal.get(), "refundedMinor", refundedTotal.get()));
@@ -147,7 +148,7 @@ public final class ScriptedPsp implements AutoCloseable {
         } finally { inFlight.decrementAndGet(); }
     }
 
-    private void handlePayment(HttpExchange ex) throws IOException {
+    private void handlePayment(HttpExchange ex, CountDownLatch hang) throws IOException {
         JsonNode body = mapper.readTree(ex.getRequestBody().readAllBytes());
         String ref = body.get("merchantReference").asString();
         long amount = body.get("amountMinor").asLong();
@@ -160,32 +161,32 @@ public final class ScriptedPsp implements AutoCloseable {
         sleep(b.delay());
         switch (b.kind()) {
             case FAIL_500 -> writeJson(ex, 500, Map.of("error", "psp_error"));
-            case HANG -> awaitHang();
+            case HANG -> awaitHang(hang);
             case CAPTURE -> writeJson(ex, 200, savePayment(ref, "CAPTURED", amount, null));
             case CAPTURE_AMOUNT -> writeJson(ex, 200, savePayment(ref, "CAPTURED", b.amountMinor(), null));
-            case CAPTURE_WITHOUT_REPLY -> { savePayment(ref, "CAPTURED", amount, null); awaitHang(); }
+            case CAPTURE_WITHOUT_REPLY -> { savePayment(ref, "CAPTURED", amount, null); awaitHang(hang); }
             case PENDING -> writeJson(ex, 200, savePayment(ref, "PENDING", amount, null));
             case DECLINE -> writeJson(ex, 200, savePayment(ref, "DECLINED", amount, b.declineCode()));
         }
     }
 
-    private void handleGetByRef(HttpExchange ex, String ref) throws IOException {
+    private void handleGetByRef(HttpExchange ex, CountDownLatch hang, String ref) throws IOException {
         bump("status", ref);
         PspBehavior b = defaultPayment.get();
         if (b.kind() == PspBehavior.Kind.FAIL_500) { writeJson(ex, 500, Map.of("error", "psp_error")); return; }
-        if (b.kind() == PspBehavior.Kind.HANG) { awaitHang(); return; }
+        if (b.kind() == PspBehavior.Kind.HANG) { awaitHang(hang); return; }
         PspBehavior.PaymentRecord rec = payments.get(ref);
         if (rec == null) writeJson(ex, 404, Map.of("error", "not_found"));
         else writeJson(ex, 200, rec);
     }
 
-    private void handleCancel(HttpExchange ex, String ref) throws IOException {
+    private void handleCancel(HttpExchange ex, CountDownLatch hang, String ref) throws IOException {
         bump("cancel", ref);
         maxConcurrentCancels.accumulateAndGet(inFlightCancels.incrementAndGet(), Math::max);
         try {
             String mode = cancelMode.get();
             if ("FAIL_500".equals(mode) || defaultPayment.get().kind() == PspBehavior.Kind.FAIL_500) { writeJson(ex, 500, Map.of("error", "psp_error")); return; }
-            if ("HANG".equals(mode) || defaultPayment.get().kind() == PspBehavior.Kind.HANG) { awaitHang(); return; }
+            if ("HANG".equals(mode) || defaultPayment.get().kind() == PspBehavior.Kind.HANG) { awaitHang(hang); return; }
             sleep(cancelDelay.get());
             PspBehavior.PaymentRecord updated = payments.compute(ref, (k, e) -> {
                 if (e == null) return new PspBehavior.PaymentRecord("psp_" + UUID.randomUUID(), ref, "CANCELLED", 0, null);
@@ -225,8 +226,8 @@ public final class ScriptedPsp implements AutoCloseable {
         return rec;
     }
 
-    private void awaitHang() {
-        try { hangLatch.get().await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    private void awaitHang(CountDownLatch hang) {
+        try { hang.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
     private void bump(String endpoint, String ref) {
