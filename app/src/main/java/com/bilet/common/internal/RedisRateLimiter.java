@@ -1,7 +1,5 @@
 package com.bilet.common.internal;
 
-import com.bilet.common.api.ApiException;
-import com.bilet.common.api.ErrorCode;
 import com.bilet.common.api.RateLimiter;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -38,17 +36,20 @@ class RedisRateLimiter implements RateLimiter {
     );
 
     private final StringRedisTemplate redisTemplate;
-    private final Counter bypassed;
+    private final Counter fallback;
     private final RateLimitProperties properties;
+    private final LocalRateLimiter localRateLimiter;
 
     RedisRateLimiter(
             StringRedisTemplate redisTemplate,
             MeterRegistry meterRegistry,
-            RateLimitProperties properties
+            RateLimitProperties properties,
+            LocalRateLimiter localRateLimiter
     ) {
         this.redisTemplate = redisTemplate;
-        this.bypassed = meterRegistry.counter("ratelimit.bypassed");
+        this.fallback = meterRegistry.counter("ratelimit.fallback");
         this.properties = properties;
+        this.localRateLimiter = localRateLimiter;
     }
 
     @Override
@@ -66,13 +67,11 @@ class RedisRateLimiter implements RateLimiter {
                     Integer.toString(limit)
             );
         } catch (RuntimeException ex) {
-            bypassed.increment();
-            log.warn("Rate limiter bypassed: {}", ex.getClass().getSimpleName());
+            fallback.increment();
+            log.warn("Rate limiter fallback: {}", ex.getClass().getSimpleName());
+            localRateLimiter.check(key, limit, window);
             return;
         }
-        if (remainingMs != null && remainingMs > 0L) {
-            long retryAfterSeconds = Math.max(1L, (remainingMs + 999L) / 1000L);
-            throw new ApiException(ErrorCode.RATE_LIMITED, Duration.ofSeconds(retryAfterSeconds));
-        }
+        LocalRateLimiter.rejectIfExceeded(remainingMs);
     }
 }

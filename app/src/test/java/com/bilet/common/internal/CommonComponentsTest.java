@@ -13,6 +13,7 @@ import com.bilet.common.api.ApiException;
 import com.bilet.common.api.CurrentUser;
 import com.bilet.common.api.ErrorCode;
 import com.bilet.common.api.Role;
+import com.bilet.support.MutableClock;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
@@ -126,7 +127,9 @@ class CommonComponentsTest {
     void AUTH_08_rate_limiter_davranisi() {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-        RedisRateLimiter limiter = new RedisRateLimiter(redis, metrics, new RateLimitProperties(true));
+        MutableClock clock = new MutableClock(Instant.parse("2027-06-01T12:00:00Z"), null);
+        LocalRateLimiter local = new LocalRateLimiter(clock);
+        RedisRateLimiter limiter = new RedisRateLimiter(redis, metrics, new RateLimitProperties(true), local);
 
         when(redis.execute(ArgumentMatchers.<RedisScript<Long>>any(), eq(List.of("rate:login:u1")), eq("60000"), eq("5")))
                 .thenReturn(0L);
@@ -144,13 +147,49 @@ class CommonComponentsTest {
 
         when(redis.execute(ArgumentMatchers.<RedisScript<Long>>any(), anyList(), any(), any()))
                 .thenThrow(new RedisConnectionFailureException("down"));
-        limiter.check("login:u1", 5, Duration.ofMinutes(1));
-        assertThat(metrics.counter("ratelimit.bypassed").count()).isEqualTo(1.0);
+        limiter.check("login:u1", 1, Duration.ofMinutes(1));
+        assertThat(metrics.counter("ratelimit.fallback").count()).isEqualTo(1.0);
+        assertThatThrownBy(() -> limiter.check("login:u1", 1, Duration.ofMinutes(1)))
+                .isInstanceOf(ApiException.class)
+                .extracting(ex -> ((ApiException) ex).code())
+                .isEqualTo(ErrorCode.RATE_LIMITED);
+        assertThat(metrics.counter("ratelimit.fallback").count()).isEqualTo(2.0);
 
         StringRedisTemplate disabledRedis = mock(StringRedisTemplate.class);
-        RedisRateLimiter disabled = new RedisRateLimiter(disabledRedis, metrics, new RateLimitProperties(false));
-        disabled.check("login:u1", 5, Duration.ofMinutes(1));
+        RedisRateLimiter disabled = new RedisRateLimiter(disabledRedis, metrics, new RateLimitProperties(false), local);
+        disabled.check("login:u1", 1, Duration.ofMinutes(1));
         verifyNoInteractions(disabledRedis);
+        assertThat(metrics.counter("ratelimit.fallback").count()).isEqualTo(2.0);
+    }
+
+    @Test
+    void AUTH_08_yerel_sinirlayici_pencere_ve_temizlik() {
+        MutableClock clock = new MutableClock(Instant.parse("2027-06-01T12:00:00Z"), null);
+        LocalRateLimiter limiter = new LocalRateLimiter(clock);
+
+        limiter.check("login:u1", 2, Duration.ofMinutes(1));
+        limiter.check("login:u1", 2, Duration.ofMinutes(1));
+        clock.advance(Duration.ofMillis(15_200));
+        assertThatThrownBy(() -> limiter.check("login:u1", 2, Duration.ofMinutes(1)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.code()).isEqualTo(ErrorCode.RATE_LIMITED);
+                    assertThat(apiEx.retryAfter()).isEqualTo(Duration.ofSeconds(45));
+                });
+
+        clock.advance(Duration.ofMillis(44_800));
+        limiter.check("login:u1", 2, Duration.ofMinutes(1));
+
+        limiter.check("eski", 1, Duration.ofMinutes(20));
+        clock.advance(Duration.ofMinutes(5));
+        limiter.check("aktif", 1, Duration.ofMinutes(20));
+        clock.advance(Duration.ofMinutes(5));
+        limiter.check("eski", 1, Duration.ofMinutes(20));
+        assertThatThrownBy(() -> limiter.check("aktif", 1, Duration.ofMinutes(20)))
+                .isInstanceOf(ApiException.class)
+                .extracting(ex -> ((ApiException) ex).code())
+                .isEqualTo(ErrorCode.RATE_LIMITED);
     }
 
     @Test

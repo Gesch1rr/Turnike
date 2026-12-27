@@ -85,15 +85,15 @@ class RedisOutageIT extends InventoryGateIntegrationTest {
         assertThat(RaceRunner.race(CALLERS, no -> timed(this::acquireSeat))).isEqualTo(Map.of("zamaninda", CALLERS));
         assertThat(RaceRunner.race(CALLERS, no -> timed(this::checkLimit))).isEqualTo(Map.of("zamaninda", CALLERS));
         assertThat(metrics.delta("gate.bypassed")).isEqualTo(CALLERS);
-        assertThat(metrics.delta("ratelimit.bypassed")).isEqualTo(CALLERS);
+        assertThat(metrics.delta("ratelimit.fallback")).isEqualTo(CALLERS);
     }
 
     private void assertRecovers() {
         Awaitility.await().atMost(RECOVERY_LIMIT).pollInterval(Duration.ofMillis(200))
                 .until(this::acquireSeat);
-        double bypassed = metrics.delta("ratelimit.bypassed");
+        double fallback = metrics.delta("ratelimit.fallback");
         checkLimit();
-        assertThat(metrics.delta("ratelimit.bypassed")).isEqualTo(bypassed);
+        assertThat(metrics.delta("ratelimit.fallback")).isEqualTo(fallback);
     }
 
     private boolean acquireSeat() {

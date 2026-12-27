@@ -13,7 +13,10 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -61,7 +64,10 @@ class RedisConnectionTest {
             app.withPropertyValues("spring.data.redis.port=" + silent.getLocalPort()).run(context -> {
                 var metrics = new SimpleMeterRegistry();
                 var limiter = new RedisRateLimiter(
-                        context.getBean(StringRedisTemplate.class), metrics, new RateLimitProperties(true));
+                        context.getBean(StringRedisTemplate.class),
+                        metrics,
+                        new RateLimitProperties(true),
+                        new LocalRateLimiter(Clock.fixed(Instant.parse("2027-06-01T12:00:00Z"), ZoneOffset.UTC)));
 
                 Map<String, Integer> outcomes = RaceRunner.race(CALLERS, no -> {
                     long start = System.nanoTime();
@@ -70,7 +76,7 @@ class RedisConnectionTest {
                 });
 
                 assertThat(outcomes).isEqualTo(Map.of("zamaninda", CALLERS));
-                assertThat(metrics.counter("ratelimit.bypassed").count()).isEqualTo(CALLERS);
+                assertThat(metrics.counter("ratelimit.fallback").count()).isEqualTo(CALLERS);
             });
         }
     }

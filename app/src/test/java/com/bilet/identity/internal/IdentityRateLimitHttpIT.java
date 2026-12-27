@@ -75,23 +75,46 @@ class IdentityRateLimitHttpIT extends IntegrationTest {
         String containerId = redisContainer.getContainerId();
         var docker = redisContainer.getDockerClient();
         docker.pauseContainerCmd(containerId).exec();
+        boolean paused = true;
         try {
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < 5; i++) {
                 var resp = api.post("/auth/login", Map.of("email", u1.email(), "password", "yanlis-parola-1"));
                 assertThat(resp.summary()).isEqualTo("401 BAD_CREDENTIALS");
             }
-            assertThat(metrics.delta("ratelimit.bypassed")).isGreaterThanOrEqualTo(10.0);
-        } finally {
+            var sixth = api.post("/auth/login", Map.of("email", u1.email(), "password", "yanlis-parola-1"));
+            assertThat(sixth.summary()).isEqualTo("429 RATE_LIMITED");
+            assertThat(Long.parseLong(sixth.header("Retry-After"))).isBetween(1L, 60L);
+            assertThat(metrics.delta("ratelimit.fallback")).isGreaterThanOrEqualTo(6.0);
+
             docker.unpauseContainerCmd(containerId).exec();
-            Awaitility.await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(100))
-                    .until(() -> {
-                        try {
-                            redis.execute((RedisCallback<String>) conn -> conn.ping());
-                            return true;
-                        } catch (Exception ignored) {
-                            return false;
-                        }
-                    });
+            paused = false;
+            awaitRedisPing();
+            redis.execute((RedisCallback<Object>) conn -> {
+                conn.serverCommands().flushDb();
+                return null;
+            });
+
+            double fallbackBefore = metrics.delta("ratelimit.fallback");
+            var recovered = api.post("/auth/login", Map.of("email", u1.email(), "password", "parola-12345"));
+            assertThat(recovered.status()).isEqualTo(200);
+            assertThat(metrics.delta("ratelimit.fallback")).isEqualTo(fallbackBefore);
+            assertThat(redis.keys("rate:*")).isNotEmpty();
+        } finally {
+            if (paused) {
+                docker.unpauseContainerCmd(containerId).exec();
+                awaitRedisPing();
+            }
         }
+    }
+
+    private void awaitRedisPing() {
+        Awaitility.await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(100))
+                .until(() -> {
+                    try {
+                        return "PONG".equals(redis.execute((RedisCallback<String>) conn -> conn.ping()));
+                    } catch (Exception ignored) {
+                        return false;
+                    }
+                });
     }
 }

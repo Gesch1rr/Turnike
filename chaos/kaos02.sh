@@ -49,7 +49,7 @@ an 60 "Redis durduruluyor"
 dc stop redis
 an 105 "Redis açılıyor"
 en_az "Redis yokken atlanan kapı" "$(toplam_olcum gate.bypassed)" 1
-en_az "Redis yokken atlanan istek sınırı" "$(toplam_olcum ratelimit.bypassed)" 1
+en_az "Redis yokken yerel istek sınırı" "$(toplam_olcum ratelimit.fallback)" 1
 dc start redis
 redis_ping_bekle
 atlama_durmali 148 "atlama ölçüldü"
@@ -65,4 +65,4 @@ yuk_bekle
 denetle 120
 
 dilimleri_denetle
-not_al "atlanan kapı $(toplam_olcum gate.bypassed), atlanan sınır $(toplam_olcum ratelimit.bypassed)"
+not_al "atlanan kapı $(toplam_olcum gate.bypassed), yerel sınır $(toplam_olcum ratelimit.fallback)"

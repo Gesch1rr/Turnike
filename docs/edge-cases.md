@@ -37,7 +37,7 @@ GEN-10, GEN-11 ve GEN-12'yi her modül kendi uçları ve işleri için ayrıca t
 | AUTH-05 | Token satın almanın ortasında biter | Rezervasyon ve sipariş kullanıcı kimliğine bağlıdır, yeniden giriş yapan kullanıcı kaldığı yerden sürdürür | E2E |
 | AUTH-06 | İmzası bozuk, süresi geçmiş, `alg: none` yazan ya da başka `iss` taşıyan token | 401 `UNAUTHENTICATED` | HTTP |
 | AUTH-07 | Kayıt isteğinde `"role": "ADMIN"` var | Alan yok sayılır, hesap USER olur | HTTP |
-| AUTH-08 | Aynı IP ve e-posta için dakikada 5'ten fazla giriş, ya da aynı IP'den dakikada 20'den fazla giriş ve kayıt | 429 `RATE_LIMITED` ve `Retry-After`. Redis kapalıysa sınır uygulanmaz, `ratelimit.bypassed` artar | HTTP |
+| AUTH-08 | Aynı IP ve e-posta için dakikada 5'ten fazla giriş, ya da aynı IP'den dakikada 20'den fazla giriş ve kayıt | 429 `RATE_LIMITED` ve `Retry-After`. Redis kapalıysa sınır kopya başına yerel uygulanır, `ratelimit.fallback` artar | HTTP |
 | AUTH-09 | İki instance aynı anda ilk kez açılır, ikisi de ilk admin hesabını oluşturmaya çalışır | Hesap bir kez oluşur (`ON CONFLICT DO NOTHING`). Sistemde ADMIN varsa değişkenler okunmaz. E-posta USER olarak kayıtlıysa uygulama açıklayıcı hatayla durur | yarış |
 | AUTH-10 | İki sekme aynı refresh token'la aynı anda yeniler | Biri 200, diğeri 401 `INVALID_REFRESH_TOKEN`, oturumlar kapanmaz | yarış |
 | AUTH-11 | Döndürülmüş refresh token pencere (10 sn) geçtikten sonra yeniden gelir | 401, kullanıcının bütün refresh token'ları iptal edilir | HTTP |
