@@ -1,5 +1,7 @@
 # Turnike
 
+[English](README.en.md)
+
 [![CI](https://github.com/Gesch1rr/Turnike/actions/workflows/ci.yml/badge.svg)](https://github.com/Gesch1rr/Turnike/actions/workflows/ci.yml)
 [![Uçtan uca](https://github.com/Gesch1rr/Turnike/actions/workflows/e2e.yml/badge.svg)](https://github.com/Gesch1rr/Turnike/actions/workflows/e2e.yml)
 
@@ -13,7 +15,7 @@ Proje iki soruya odaklanır: Binlerce kişi aynı koltuğa bastığında koltuk 
 - **Kayıp ödeme yok.** Tahsil edilen her tutar ya ödenmiş bir siparişe ya da bir iadeye bağlanır.
 - **Arızaya dayanıklı.** PostgreSQL, Redis, RabbitMQ, ödeme servisi, e-posta sunucusu ve uygulamanın kendisi yük altındayken durdurulmuş, öldürülmüş ya da dondurulmuştur. Dokuz kaos senaryosunun tamamı veri tutarlılığı denetiminden geçmiştir.
 - **Uzun süreli yükte kararlı.** 30 dakikalık sabit yükte 22.708 sipariş ödenmiş, bellek kullanımı değişmemiştir.
-- **Testlerle korunur.** 66 birim, 267 entegrasyon ve 13 uçtan uca test vardır. Ele alınan 141 durum tek tek listelenmiştir.
+- **Testlerle korunur.** 72 birim, 280 entegrasyon ve 13 uçtan uca test vardır. Ele alınan 148 durum tek tek listelenmiştir.
 
 ## Mimari
 
@@ -52,7 +54,7 @@ Modüller `com.bilet` altındaki paketlerdir. Her modül dışarıya yalnızca `
 
 | Modül | Sorumluluk | Kullandığı modüller |
 | --- | --- | --- |
-| `identity` | Kayıt, giriş, JWT | - |
+| `identity` | Kayıt, giriş, oturum yenileme | - |
 | `catalog` | Etkinlik oluşturma, yayınlama, iptal | `messaging` |
 | `inventory` | Koltuk planı, koltuk haritası, rezervasyon | `catalog` |
 | `order` | Sipariş, onay, iptal | `messaging`, `catalog`, `inventory`, `ticketing` |
@@ -68,21 +70,27 @@ Tüm modüller ayrıca `common` modülünü kullanabilir. ArchUnit testleri bu t
 
 1. **Koltuğun sahibini veritabanı belirler.** Rezervasyon, koltuk satırlarını id sırasıyla `FOR NO KEY UPDATE NOWAIT` ile kilitler ve aynı sorguda günceller. İstenen koltukların biri bile alınamazsa işlem tümüyle geri alınır. Kısmi benzersiz indeks de bir koltuğa ikinci bir geçerli bilet yazılmasını engeller.
 
-2. **Redis yalnızca ön kapıdır.** Koltuk için yarışan isteklerin çoğu bir Lua betiğiyle veritabanına ulaşmadan reddedilir. Bu, 1.000 kullanıcılı testte veritabanı transaction sayısını %29 azaltmıştır. Redis çökerse kapı atlanır, doğruluk PostgreSQL'de kaldığı için satış sürer.
+2. **Redis yalnızca ön kapıdır.** Koltuk için yarışan isteklerin çoğu bir Lua betiğiyle veritabanına ulaşmadan reddedilir. Bu, 1.000 kullanıcılı testte veritabanı transaction sayısını %29 azaltmıştır. Redis çökerse kapı atlanır, doğruluk PostgreSQL'de kaldığı için satış sürer. İstek sınırını bu sırada her uygulama kopyası kendi belleğinde uygular.
 
-3. **Ödeme servisi transaction dışında çağrılır.** Önce ödeme denemesi kaydedilir, sonra servis çağrılır. Böylece yavaş bir servis veritabanı bağlantılarını tutmaz. Yanıt kaybolursa sonuç webhook ya da mutabakat işiyle öğrenilir. Sonuç hangi yoldan gelirse gelsin aynı kod tarafından işlenir.
+3. **Satışta olmayan etkinlik en başta reddedilir.** Satış açılmadan gelen rezervasyon isteği Redis'e ve transaction'a ulaşmaz, 1 saniye önbellekte tutulan satış saatlerine bakılarak `409` alır. Önbellekte karar değil saatler durduğu için satış tam vaktinde açılır. Kesin kontrol yine transaction içinde yapılır.
 
-4. **Tekrarlanan ödeme isteği ikinci kez tahsilat yapmaz.** `Idempotency-Key` başlığı zorunludur. Aynı anahtarla gelen istek mevcut denemenin sonucunu alır. Bir siparişte aynı anda yalnızca bir açık ödeme denemesi olabilir.
+4. **Ödeme servisi transaction dışında çağrılır.** Önce ödeme denemesi kaydedilir, sonra servis çağrılır. Böylece yavaş bir servis veritabanı bağlantılarını tutmaz. Yanıt kaybolursa sonuç webhook ya da mutabakat işiyle öğrenilir. Sonuç hangi yoldan gelirse gelsin aynı kod tarafından işlenir.
 
-5. **Sahipsiz tahsilat iade edilir.** Ödeme; süresi dolmuş, iptal edilmiş ya da zaten ödenmiş bir siparişe gelirse ya da tutarı tutmazsa iade kaydı aynı transaction'da açılır. Başarısız iadeler artan aralıklarla yeniden denenir, sonuç alınamazsa yöneticinin incelemesine bırakılır.
+5. **Tekrarlanan ödeme isteği ikinci kez tahsilat yapmaz.** `Idempotency-Key` başlığı zorunludur. Aynı anahtarla gelen istek mevcut denemenin sonucunu alır. Bir siparişte aynı anda yalnızca bir açık ödeme denemesi olabilir.
 
-6. **Olaylar veriyle birlikte yazılır.** Olaylar transactional outbox tablosuna kaydedilir ve RabbitMQ'ya oradan aktarılır, bu nedenle RabbitMQ kapalıyken de kaybolmaz. Tüketiciler işledikleri mesajın kimliğini saklar ve tekrar gelen mesajı atlar. Üç yeniden denemede de işlenemeyen mesaj dead-letter kuyruğuna geçer.
+6. **Sahipsiz tahsilat iade edilir.** Ödeme; süresi dolmuş, iptal edilmiş ya da zaten ödenmiş bir siparişe gelirse ya da tutarı tutmazsa iade kaydı aynı transaction'da açılır. Başarısız iadeler artan aralıklarla yeniden denenir, sonuç alınamazsa yöneticinin incelemesine bırakılır.
 
-7. **Kilit sırası her yerde aynıdır.** Sipariş, ödeme denemesi, iade, rezervasyon, koltuk ve bilet hep bu sırayla kilitlenir. Yine de deadlock ya da kilit zaman aşımı oluşursa işlem yeni bir transaction'da tekrarlanır.
+7. **Olaylar veriyle birlikte yazılır.** Olaylar transactional outbox tablosuna kaydedilir ve RabbitMQ'ya oradan aktarılır, bu nedenle RabbitMQ kapalıyken de kaybolmaz. Tüketiciler işledikleri mesajın kimliğini saklar ve tekrar gelen mesajı atlar. Üç yeniden denemede de işlenemeyen mesaj dead-letter kuyruğuna geçer.
 
-8. **Koltuk haritası hazır JSON olarak önbellekte tutulur.** Harita herkes için aynıdır, bu nedenle her istekte yeniden üretilmez, 1 saniye önbellekte kalır. 5.000 koltuklu harita gzip ile yaklaşık 15 kat küçülür, harita değişmediyse istemci `ETag` sayesinde yalnız `304` alır. Hazır JSON'a geçmek, satış açılışında rezervasyon p95 süresini 4,0 saniyeden 1,5 saniyeye indirmiştir.
+8. **Kilit sırası her yerde aynıdır.** Sipariş, ödeme denemesi, iade, rezervasyon, koltuk ve bilet hep bu sırayla kilitlenir. Yine de deadlock ya da kilit zaman aşımı oluşursa işlem yeni bir transaction'da tekrarlanır.
 
-9. **Hatalar ProblemDetail biçimindedir.** Yanıtlar RFC 9457 JSON'udur ve `SEAT_UNAVAILABLE` ya da `HOLD_EXPIRED` gibi sabit bir `code` alanı içerir. Tutarlar `long` tipinde kuruş olarak saklanır.
+9. **Koltuk haritası hazır JSON olarak önbellekte tutulur.** Harita herkes için aynıdır, bu nedenle her istekte yeniden üretilmez, 1 saniye önbellekte kalır. 5.000 koltuklu harita gzip ile yaklaşık 15 kat küçülür, harita değişmediyse istemci `ETag` sayesinde yalnız `304` alır. Hazır JSON'a geçmek, satış açılışında rezervasyon p95 süresini 4,0 saniyeden 1,5 saniyeye indirmiştir.
+
+10. **Koltuk değişiklikleri istemciye anında iletilir.** Açık haritalar Server-Sent Events ile güncellenir. Her uygulama kopyası, izlenen etkinliğin haritasını saniyede bir önbellekten alıp öncekiyle karşılaştırır ve yalnız farkı gönderir. İzleyici sayısı veritabanı sorgusunu artırmaz. Yavaş bir istemci diğerlerini bekletmez, kaçırdığı turun ardından haritayı yeniden okuması istenir.
+
+11. **Oturum kısa ömürlü token ve dönen çerezle sürer.** Access token 15 dakika geçerlidir. Refresh token 7 günlüktür, `HttpOnly` çerezde taşınır, veritabanında yalnız özeti saklanır ve her yenilemede değişir. Kullanılmış bir refresh token 10 saniyeden sonra yeniden gelirse çalınmış sayılır ve kullanıcının bütün oturumları kapatılır.
+
+12. **Hatalar ProblemDetail biçimindedir.** Yanıtlar RFC 9457 JSON'udur ve `SEAT_UNAVAILABLE` ya da `HOLD_EXPIRED` gibi sabit bir `code` alanı içerir. Tutarlar `long` tipinde kuruş olarak saklanır.
 
 ## Yerelde çalıştırma
 
@@ -96,10 +104,13 @@ docker compose up -d --build --wait
 | Adres | İçerik |
 | --- | --- |
 | http://localhost:8080/api/v1/events | API (etkinlik listesi) |
+| http://localhost:8080/swagger-ui.html | API belgesi (Swagger UI) |
 | http://localhost:8025 | Gönderilen e-postalar (Mailpit) |
 | http://localhost:15672 | RabbitMQ yönetim arayüzü |
 
 Yönetici hesabı ilk açılışta `.env` dosyasındaki bilgilerle oluşturulur. `.env.example` içindeki değerler yalnızca yerel kullanım içindir.
+
+API'yi başka bir kökten çağıran bir önyüz için `compose.yaml` içindeki `app` servisine `APP_CORS_ALLOWED_ORIGINS` ortam değişkeni eklenir, örneğin `http://localhost:5173`. Varsayılan ayarda hiçbir kök izinli değildir.
 
 ### Örnek: bir bilet satın alma
 
@@ -149,12 +160,12 @@ Biletler son komutun çıktısında, e-posta ise http://localhost:8025 adresinde
 
 ## API
 
-Tüm API adresleri `/api/v1` ile başlar.
+Tüm API adresleri `/api/v1` ile başlar. OpenAPI şeması [docs/openapi.json](docs/openapi.json) dosyasındadır, bir test bu dosyanın kodla aynı kaldığını denetler. Şema ve Swagger UI varsayılan olarak kapalıdır, Docker Compose ikisini de açar.
 
 | Alan | Adresler | Erişim |
 | --- | --- | --- |
 | Kimlik | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | Herkese açık |
-| Etkinlikler | `GET /events`, `GET /events/{id}`, `GET /events/{id}/seats` | Herkese açık |
+| Etkinlikler | `GET /events`, `GET /events/{id}`, `GET /events/{id}/seats`, `GET /events/{id}/seats/stream` | Herkese açık |
 | Rezervasyonlar | `POST /events/{id}/holds`, `GET /holds/{id}`, `DELETE /holds/{id}` | Giriş yapmış kullanıcı |
 | Siparişler | `POST /orders`, `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`, `GET /orders/{id}/tickets` | Giriş yapmış kullanıcı |
 | Ödemeler | `POST /orders/{id}/payments`, `GET /orders/{id}/payments` | Giriş yapmış kullanıcı |
@@ -173,7 +184,7 @@ Tüm API adresleri `/api/v1` ile başlar.
 
 Testler için Java 25 gerekir. Entegrasyon testleri, Testcontainers ile açılan gerçek PostgreSQL, Redis ve RabbitMQ üzerinde çalışır.
 
-Eşzamanlılık doğrudan test edilir: aynı koltuğa gelen istekler, kesişen koltuk seçimleri, tam sipariş açılırken dolan rezervasyon süresi, ödeme onaylanırken gelen iptal ve tekrarlanan webhook'lar. Ele alınan 141 durumun tamamı [edge case listesindedir](docs/edge-cases.md). Test adlarının başındaki kimlik bu listeyi gösterir, örneğin `PAY_04a` testi `PAY-04` durumuna aittir.
+Eşzamanlılık doğrudan test edilir: aynı koltuğa gelen istekler, kesişen koltuk seçimleri, tam sipariş açılırken dolan rezervasyon süresi, ödeme onaylanırken gelen iptal ve tekrarlanan webhook'lar. Ele alınan 148 durumun tamamı [edge case listesindedir](docs/edge-cases.md). Test adlarının başındaki kimlik bu listeyi gösterir, örneğin `PAY_04a` testi `PAY-04` durumuna aittir.
 
 CI, her push ve pull request'te `./mvnw verify` komutunu çalıştırır. Uçtan uca testler ana dala giden her push'ta ve her gece ayrıca çalışır.
 
@@ -227,6 +238,7 @@ Her senaryonun sonunda 14 SQL kuralı veriyi denetler: çift satılmış koltuk,
 - Koltuk yarışında bütün istekler tek kopyaya gönderilir, diğer testlerde yük iki kopyaya dağılır.
 - Sabit yük testinin ilk koşusu test betiğindeki bir hata yüzünden başarısız olmuştur. Tablodaki sonuç, düzeltmeden sonraki koşuya aittir.
 - İstek sınırı `kaos02` dışındaki senaryolarda kapalıdır.
+- Satış ön kontrolü, canlı koltuk durumu ve Redis yokken uygulanan yerel istek sınırı ölçümlerden sonra eklenmiştir, tablolardaki sayılara etkileri ölçülmemiştir.
 - Satış açılışı dışındaki testler, koltuk haritası hazır JSON'a geçirilmeden önceki sürümle koşulmuştur.
 
 ### Çalıştırma
@@ -241,14 +253,14 @@ Betikler `load/` ve `chaos/` klasörlerindedir. Docker, Bash, `jq`, `curl` ve k6
 ## Bilinen sınırlar
 
 - Satış açılışında rezervasyon p95 süresi 1,5 saniyedir, 500 ms hedefinin üzerindedir.
-- Redis erişilemez olduğunda istek sınırı uygulanmaz.
-- Uygulama, e-postayı gönderdikten hemen sonra kapanırsa aynı e-posta ikinci kez gönderilebilir.
 - Access token iptal edilemez. Çıkıştan ya da oturum iptalinden sonra en çok 15 dakika daha geçerli kalır.
-- Kısmi iade ve koltuk değişikliği desteklenmez.
+- Redis erişilemez olduğunda istek sınırı her kopyada ayrı sayılır, bu yüzden toplam sınır kopya sayısı kadar gevşer.
+- E-posta en az bir kez teslim edilir. Uygulama gönderimden hemen sonra kapanırsa aynı e-posta ikinci kez gidebilir. Kaybolan bir bilet yerine tekrarlanan bir e-posta bilinçli olarak tercih edilmiştir.
+- Kısmi iade ve koltuk değişikliği kapsam dışıdır.
 
 ## Kullanılan teknolojiler
 
-Java 25, Spring Boot 4.2, Spring Security (JWT), Spring Data JPA, JdbcClient, PostgreSQL 18, Flyway, Redis 8, Caffeine, RabbitMQ 4.4, ArchUnit, Testcontainers, k6, Docker Compose, GitHub Actions.
+Java 25, Spring Boot 4.2, Spring Security (JWT), Spring Data JPA, JdbcClient, PostgreSQL 18, Flyway, Redis 8, Caffeine, RabbitMQ 4.4, springdoc-openapi, ArchUnit, Testcontainers, k6, Docker Compose, GitHub Actions.
 
 ## Lisans
 
