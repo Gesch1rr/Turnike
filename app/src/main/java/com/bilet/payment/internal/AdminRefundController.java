@@ -1,5 +1,6 @@
 package com.bilet.payment.internal;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,7 @@ class AdminRefundController {
     }
 
     @PostMapping("/{refundId}/retry")
+    @ApiResponse(responseCode = "202", useReturnTypeSchema = true)
     ResponseEntity<RetryRefundResponse> retry(@PathVariable UUID refundId) {
         return ResponseEntity.accepted().body(adminRefundService.retryRefund(refundId));
     }

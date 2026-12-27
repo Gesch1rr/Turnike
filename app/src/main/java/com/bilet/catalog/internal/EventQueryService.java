@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -156,12 +157,12 @@ class EventQueryService {
             Instant salesOpenAt, Instant salesCloseAt
     ) {}
 
-    record PublicEventPageResponse(List<PublicEventSummary> items, String nextCursor) {}
+    record PublicEventPageResponse(List<PublicEventSummary> items, @Nullable String nextCursor) {}
 
     record AdminEventSummary(
             UUID id, String name, String venueName, Instant startsAt,
             Instant salesOpenAt, Instant salesCloseAt, EventStatus status
     ) {}
 
-    record AdminEventPageResponse(List<AdminEventSummary> items, String nextCursor) {}
+    record AdminEventPageResponse(List<AdminEventSummary> items, @Nullable String nextCursor) {}
 }

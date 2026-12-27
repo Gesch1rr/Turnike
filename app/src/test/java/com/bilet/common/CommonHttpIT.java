@@ -171,6 +171,15 @@ class CommonHttpIT extends IntegrationTest {
         assertThat(response.headers().keySet()).noneMatch(name -> name.startsWith("access-control-"));
     }
 
+    @Test
+    void GEN_16_sema_ayari_kapaliyken_401_ve_sema_sizmaz() {
+        String root = "http://127.0.0.1:" + port;
+
+        assertThat(api.get(root + "/v3/api-docs").summary()).isEqualTo("401 UNAUTHENTICATED");
+        assertThat(api.get(root + "/swagger-ui.html").summary()).isEqualTo("401 UNAUTHENTICATED");
+        assertThat(api.asUser(testData.u1().id()).get(root + "/v3/api-docs").summary()).isEqualTo("404 NOT_FOUND");
+    }
+
     private void assertValidationFailed(ApiClient.ApiResponse response) {
         assertThat(response.status()).isEqualTo(400);
         assertThat(response.code()).isEqualTo("VALIDATION_FAILED");

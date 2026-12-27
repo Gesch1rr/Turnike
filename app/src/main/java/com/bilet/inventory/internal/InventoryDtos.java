@@ -4,13 +4,14 @@ import com.bilet.inventory.api.HoldStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 final class InventoryDtos {
     private InventoryDtos() {}
 
     record SeatPlanRequest(List<SeatItem> seats) {}
 
-    record SeatItem(String section, String row, Integer number, Long priceMinor, Boolean blocked) {}
+    record SeatItem(String section, String row, Integer number, Long priceMinor, @Nullable Boolean blocked) {}
 
     record SeatPlanResponse(int seatCount) {}
 

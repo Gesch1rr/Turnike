@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -36,6 +37,8 @@ import tools.jackson.databind.json.JsonMapper;
 class SecurityConfiguration {
 
     private static final String WEBHOOK_PATH = "/api/v1/psp/webhooks";
+    static final String[] PUBLIC_GET = {"/api/v1/events/**"};
+    static final String[] PUBLIC_POST = {"/api/v1/auth/**", WEBHOOK_PATH};
 
     @Bean
     JwtDecoder jwtDecoder(JwtProperties properties, Clock clock) {
@@ -55,8 +58,8 @@ class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(
-            HttpSecurity http, JwtDecoder jwtDecoder, JsonMapper jsonMapper, CorsProperties cors) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder, JsonMapper jsonMapper,
+            CorsProperties cors, @Value("${springdoc.api-docs.enabled}") boolean apiDocsEnabled) throws Exception {
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, authException) ->
                 ProblemResponses.writeError(request, response, jsonMapper, ErrorCode.UNAUTHENTICATED);
         AccessDeniedHandler accessDeniedHandler = (request, response, accessDeniedException) ->
@@ -67,14 +70,17 @@ class SecurityConfiguration {
             http.cors(c -> c.configurationSource(corsSource(cors)));
         }
 
+        if (apiDocsEnabled) {
+            http.authorizeHttpRequests(auth -> auth
+                    .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll());
+        }
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/events/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, WEBHOOK_PATH).permitAll()
+                        .requestMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/api/v1/admin/**", "/actuator/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

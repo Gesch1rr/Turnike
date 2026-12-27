@@ -5,6 +5,7 @@ import com.bilet.ticketing.api.TicketView;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 final class OrderDtos {
 
@@ -35,7 +36,7 @@ final class OrderDtos {
             Instant createdAt
     ) {}
 
-    record OrderPageResponse(List<OrderSummaryResponse> items, String nextCursor) {}
+    record OrderPageResponse(List<OrderSummaryResponse> items, @Nullable String nextCursor) {}
 
     record CancelOrderResponse(UUID orderId, OrderStatus status) {}
 

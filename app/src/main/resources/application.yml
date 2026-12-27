@@ -66,6 +66,18 @@ spring:
           timeout: 3000
           writetimeout: 3000
 
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  paths-to-match: /api/v1/**
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+  model-converters:
+    java-nullable-property-customizer:
+      enabled: true
+
 management:
   endpoints:
     web:

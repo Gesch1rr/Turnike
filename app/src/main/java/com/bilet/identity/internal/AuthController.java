@@ -1,6 +1,7 @@
 package com.bilet.identity.internal;
 
 import com.bilet.common.api.RateLimiter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.UUID;
@@ -73,6 +74,7 @@ class AuthController {
     }
 
     @PostMapping("/logout")
+    @ApiResponse(responseCode = "204")
     ResponseEntity<Void> logout(
             @CookieValue(name = RefreshTokenService.COOKIE_NAME, required = false) String refreshToken,
             HttpServletRequest httpRequest

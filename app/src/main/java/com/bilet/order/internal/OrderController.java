@@ -7,6 +7,7 @@ import com.bilet.order.internal.OrderDtos.CreateOrderRequest;
 import com.bilet.order.internal.OrderDtos.OrderPageResponse;
 import com.bilet.order.internal.OrderDtos.OrderResponse;
 import com.bilet.order.internal.OrderDtos.OrderTicketsResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +30,8 @@ class OrderController {
     }
 
     @PostMapping("/orders")
+    @ApiResponse(responseCode = "201", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     ResponseEntity<OrderResponse> createOrder(@RequestBody CreateOrderRequest request, CurrentUser currentUser) {
         OrderService.CreateOrderResult result = orderService.createOrder(currentUser.id(), request);
         HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;

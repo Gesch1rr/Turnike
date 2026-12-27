@@ -1,6 +1,8 @@
 package com.bilet.payment.internal;
 
 import com.bilet.common.api.CurrentUser;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -23,9 +25,12 @@ class PaymentController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "202", useReturnTypeSchema = true)
     ResponseEntity<StartPaymentResponse> startPayment(
             CurrentUser user,
             @PathVariable UUID orderId,
+            @Parameter(required = true)
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody StartPaymentRequest request) {
         PaymentService.PaymentStartOutcome outcome =

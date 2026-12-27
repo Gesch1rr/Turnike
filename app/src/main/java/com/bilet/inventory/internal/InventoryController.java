@@ -3,9 +3,13 @@ package com.bilet.inventory.internal;
 import com.bilet.common.api.CurrentUser;
 import com.bilet.inventory.internal.InventoryDtos.CreateHoldRequest;
 import com.bilet.inventory.internal.InventoryDtos.HoldResponse;
+import com.bilet.inventory.internal.InventoryDtos.SeatMapResponse;
 import com.bilet.inventory.internal.InventoryDtos.SeatPlanRequest;
 import com.bilet.inventory.internal.InventoryDtos.SeatPlanResponse;
 import com.bilet.inventory.internal.SeatMapService.SeatMapPayload;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
@@ -45,6 +49,8 @@ class InventoryController {
     }
 
     @GetMapping(path = "/events/{id}/seats", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = SeatMapResponse.class)))
+    @ApiResponse(responseCode = "304", content = @Content)
     ResponseEntity<byte[]> getSeatMap(
             @PathVariable("id") UUID eventId,
             @RequestHeader(name = HttpHeaders.ACCEPT_ENCODING, defaultValue = "") String acceptEncoding,
@@ -70,6 +76,8 @@ class InventoryController {
     }
 
     @PostMapping("/events/{id}/holds")
+    @ApiResponse(responseCode = "201", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     ResponseEntity<HoldResponse> createHold(
             @PathVariable("id") UUID eventId,
             @RequestBody CreateHoldRequest request,

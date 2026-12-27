@@ -27,7 +27,9 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <testcontainers.version>2.0.5</testcontainers.version>
         <archunit.version>1.5.1</archunit.version>
+        <springdoc.version>3.3.1</springdoc.version>
         <yaris.kat>1</yaris.kat>
+        <openapi.yaz>false</openapi.yaz>
         <groups>!e2e</groups>
         <argLine/>
     </properties>
@@ -56,6 +58,7 @@
                     <argLine>${argLine} -Duser.timezone=Europe/Istanbul</argLine>
                     <systemPropertyVariables>
                         <yaris.kat>${yaris.kat}</yaris.kat>
+                        <openapi.yaz>${openapi.yaz}</openapi.yaz>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

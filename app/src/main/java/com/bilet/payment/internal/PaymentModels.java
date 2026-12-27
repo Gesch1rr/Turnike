@@ -5,6 +5,7 @@ import com.bilet.order.api.RefundReason;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 enum RefundStatus {
     REQUESTED,
@@ -62,13 +63,13 @@ record RefundClaim(
 record StartPaymentResponse(
         UUID attemptId,
         String status,
-        String declineCode,
+        @Nullable String declineCode,
         String orderStatus) {}
 
 record PaymentAttemptItem(
         UUID attemptId,
         String status,
-        String declineCode,
+        @Nullable String declineCode,
         Instant createdAt) {}
 
 record PaymentListResponse(List<PaymentAttemptItem> attempts) {}
@@ -80,7 +81,7 @@ record AdminRefundItem(
         long amountMinor,
         String status,
         int tryCount,
-        String lastError) {}
+        @Nullable String lastError) {}
 
 record AdminRefundListResponse(List<AdminRefundItem> items) {}
 

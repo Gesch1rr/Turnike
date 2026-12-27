@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 final class EventValidator {
 
@@ -78,7 +79,7 @@ final class EventValidator {
             Instant startsAt,
             Instant salesOpenAt,
             Instant salesCloseAt,
-            Integer maxSeatsPerUser
+            @Nullable Integer maxSeatsPerUser
     ) {}
 
     record ValidatedEvent(
