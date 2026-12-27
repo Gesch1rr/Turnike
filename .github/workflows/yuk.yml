@@ -11,7 +11,7 @@ on:
       senaryo:
         description: Koşulacak senaryo
         type: choice
-        options: [hepsi, yuk02, yuk03, yuk04, yuk05, yuk06, kaos01, kaos02, kaos03, kaos04, kaos05, kaos06, kaos07, kaos08, kaos09]
+        options: [hepsi, yuk02, yuk02b, yuk03, yuk04, yuk05, yuk06, kaos01, kaos02, kaos03, kaos04, kaos05, kaos06, kaos07, kaos08, kaos09]
         default: hepsi
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        senaryo: ${{ fromJSON(inputs.senaryo != 'hepsi' && format('["{0}"]', inputs.senaryo) || '["yuk02","yuk03","yuk04","yuk05","yuk06","kaos01","kaos02","kaos03","kaos04","kaos05","kaos06","kaos07","kaos08","kaos09"]') }}
+        senaryo: ${{ fromJSON(inputs.senaryo != 'hepsi' && format('["{0}"]', inputs.senaryo) || '["yuk02","yuk02b","yuk03","yuk04","yuk05","yuk06","kaos01","kaos02","kaos03","kaos04","kaos05","kaos06","kaos07","kaos08","kaos09"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Geçici şifreler

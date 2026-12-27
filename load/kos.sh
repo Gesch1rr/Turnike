@@ -9,13 +9,13 @@ case $senaryo in
   *) betik= ;;
 esac
 if [[ $boyut != kucuk && $boyut != tam ]] || [ ! -f "$betik" ]; then
-  echo "kullanım: load/kos.sh <kucuk|tam> <yuk02..yuk06 | kaos01..kaos09>"
+  echo "kullanım: load/kos.sh <kucuk|tam> <yuk02 | yuk02b | yuk03..yuk06 | kaos01..kaos09>"
   exit 2
 fi
 
 if [ "$boyut" = kucuk ]; then
   case $senaryo in
-    yuk02) export KULLANICI=100 KOLTUK=500 ACILIS_SN=15 SURE_SN=20 ;;
+    yuk02|yuk02b) export KULLANICI=100 KOLTUK=500 ACILIS_SN=15 SURE_SN=20 ;;
     yuk03) export SURE_SN=45 TEPE_HIZ=10 KOLTUK=2000 ;;
     yuk04) export SURE_SN=30 OKUMA_HIZI=15 REZERVASYON_HIZI=10 KOLTUK=1000 ;;
     yuk05) export VUS=50 HAZIRLIK_SN=10 TEKRAR=1 ;;
