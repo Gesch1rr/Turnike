@@ -4,6 +4,7 @@ import com.bilet.catalog.api.CatalogApi;
 import com.bilet.catalog.api.EventStatus;
 import com.bilet.common.api.ApiException;
 import com.bilet.common.api.ErrorCode;
+import com.bilet.inventory.internal.InventoryDtos.SeatMapItem;
 import com.bilet.inventory.internal.InventoryDtos.SeatMapResponse;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -15,7 +16,10 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.zip.GZIPOutputStream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -24,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 class SeatMapService {
 
-    record SeatMapPayload(byte[] json, byte[] gzip, String etag) {
+    record SeatMapPayload(byte[] json, byte[] gzip, String etag, Map<Long, Boolean> availability) {
     }
 
     private final CatalogApi catalogApi;
@@ -64,15 +68,16 @@ class SeatMapService {
         if (catalogApi.get(eventId).status() == EventStatus.DRAFT) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
-        byte[] json = jsonMapper.writeValueAsBytes(
-                new SeatMapResponse(seatRepository.findSeatMap(eventId, clock.instant())));
+        List<SeatMapItem> seats = seatRepository.findSeatMap(eventId, clock.instant());
+        byte[] json = jsonMapper.writeValueAsBytes(new SeatMapResponse(seats));
         ByteArrayOutputStream gzip = new ByteArrayOutputStream();
         try (GZIPOutputStream out = new GZIPOutputStream(gzip)) {
             out.write(json);
             out.finish();
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(json);
             return new SeatMapPayload(json, gzip.toByteArray(),
-                    "W/\"" + HexFormat.of().formatHex(hash, 0, 16) + "\"");
+                    "W/\"" + HexFormat.of().formatHex(hash, 0, 16) + "\"",
+                    seats.stream().collect(Collectors.toMap(SeatMapItem::id, SeatMapItem::available)));
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

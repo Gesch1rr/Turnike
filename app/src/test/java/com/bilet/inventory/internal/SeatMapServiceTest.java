@@ -56,6 +56,8 @@ class SeatMapServiceTest {
         assertThat(second).isSameAs(first);
         assertThat(new String(first.json())).contains("\"available\":true");
         assertThat(new String(refreshed.json())).contains("\"available\":false");
+        assertThat(first.availability()).containsEntry(1L, true);
+        assertThat(refreshed.availability()).containsEntry(1L, false);
     }
 
     @Test

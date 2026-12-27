@@ -98,6 +98,10 @@ GEN-10, GEN-11 ve GEN-12'yi her modül kendi uçları ve işleri için ayrıca t
 | INV-30 | İstemci elindeki haritanın etiketiyle (`If-None-Match`) haritayı yeniden ister | Harita değişmediyse 304 ve boş gövde, değiştiyse 200 ve yeni etiket | HTTP |
 | INV-31 | Haritayı isteyen istemci gzip kabul etmiyor ya da `gzip;q=0` yazıyor | Ham JSON döner, `Content-Encoding` yazılmaz | HTTP |
 | INV-32 | Satış açılmadan rezervasyon istenir | 409 `EVENT_NOT_ON_SALE`. Kapı anahtarı yazılmaz, transaction açılmaz. Önbellek dolu olsa da açılış anında istek kabul edilir | HTTP |
+| INV-33 | Harita açıkken koltuk tutulur ya da süresi dolar | Bağlı istemci en geç 2 saniyede `seats` olayı alır | HTTP |
+| INV-34 | Akış açıkken etkinlik iptal edilir | `closed` ve bağlantı kapanır | HTTP |
+| INV-35 | Kopyada açık akış sınırı dolu | 503 `BUSY`; kopan istemci yer açar | HTTP |
+| INV-36 | Bir istemci veriyi okumuyor | Diğerleri olayları gecikmeden alır | HTTP |
 
 ## ORD: sipariş
 

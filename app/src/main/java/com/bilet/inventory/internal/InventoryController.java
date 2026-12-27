@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -34,11 +35,14 @@ class InventoryController {
 
     private final SeatPlanService seatPlanService;
     private final SeatMapService seatMapService;
+    private final SeatStreamService seatStreamService;
     private final HoldService holdService;
 
-    InventoryController(SeatPlanService seatPlanService, SeatMapService seatMapService, HoldService holdService) {
+    InventoryController(SeatPlanService seatPlanService, SeatMapService seatMapService,
+            SeatStreamService seatStreamService, HoldService holdService) {
         this.seatPlanService = seatPlanService;
         this.seatMapService = seatMapService;
+        this.seatStreamService = seatStreamService;
         this.holdService = holdService;
     }
 
@@ -68,6 +72,17 @@ class InventoryController {
         return acceptsGzip(acceptEncoding)
                 ? response.header(HttpHeaders.CONTENT_ENCODING, "gzip").body(map.gzip())
                 : response.body(map.json());
+    }
+
+    @GetMapping(path = "/events/{id}/seats/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = String.class)))
+    ResponseEntity<SseEmitter> streamSeats(@PathVariable("id") UUID eventId) {
+        SseEmitter emitter = seatStreamService.open(eventId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_EVENT_STREAM)
+                .cacheControl(CacheControl.noCache())
+                .header("X-Accel-Buffering", "no")
+                .body(emitter);
     }
 
     static boolean acceptsGzip(String acceptEncoding) {

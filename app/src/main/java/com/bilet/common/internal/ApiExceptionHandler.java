@@ -28,6 +28,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -171,6 +173,12 @@ class ApiExceptionHandler {
             HttpServletRequest request
     ) {
         return ProblemResponses.buildRaw(406, "NOT_ACCEPTABLE", request);
+    }
+
+    @ExceptionHandler({AsyncRequestTimeoutException.class, AsyncRequestNotUsableException.class})
+    ResponseEntity<Void> handleAsyncClosed(Exception ex) {
+        log.debug("Async request closed: {}", ex.getClass().getSimpleName());
+        return null;
     }
 
     @ExceptionHandler(Exception.class)
